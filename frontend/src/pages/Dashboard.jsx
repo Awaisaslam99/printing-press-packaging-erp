@@ -1,0 +1,467 @@
+import { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
+import { TrendingUp, Users, FileText, DollarSign, Building, User, Smartphone, CreditCard, MapPin, CheckCircle, AlertCircle, Clock } from 'lucide-react';
+import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { useAuthStore } from '../store/authStore';
+import { reportAPI, customerAPI } from '../api/services';
+
+const Dashboard = () => {
+  const user = useAuthStore((state) => state.user);
+  const [loading, setLoading] = useState(true);
+  const [metrics, setMetrics] = useState({
+    outstanding: 0,
+    customers: 0,
+    invoices: 0,
+    revenue: 0
+  });
+  const [revenueData, setRevenueData] = useState([]);
+  const [expenseData, setExpenseData] = useState([]);
+  const [recentActivity, setRecentActivity] = useState([]);
+
+
+  useEffect(() => {
+    fetchDashboardData();
+  }, []);
+
+  const fetchDashboardData = async () => {
+    try {
+      setLoading(true);
+      
+      // Get current date and calculate date ranges
+      const now = new Date();
+      const currentYear = now.getFullYear();
+      const startOfYear = `${currentYear}-01-01`;
+      const endOfYear = `${currentYear}-12-31`;
+      
+      const formatPKR = (amount) => {
+        return `PKR ${Number(amount || 0).toLocaleString()}`;
+      };
+
+      // Fetch dashboard metrics
+      const [metricsResponse, outstandingInvoicesResponse] = await Promise.all([
+        reportAPI.getDashboardMetrics(),
+        reportAPI.getOutstandingInvoices()
+      ]);
+
+      console.log('Dashboard API Response:', metricsResponse);
+      const metricsData = metricsResponse.data.data;
+      console.log('Metrics Data:', metricsData);
+
+      const outstandingInvoices = outstandingInvoicesResponse?.data?.data || [];
+      const computedOutstanding = outstandingInvoices.reduce((sum, invoice) => {
+        const total = Number(invoice?.total_amount || 0);
+        const paid = Number(invoice?.amount_paid || 0);
+        return sum + Math.max(total - paid, 0);
+      }, 0);
+      
+      setMetrics({
+        outstanding: computedOutstanding || metricsData.total_due || 0,
+        customers: metricsData.customers || 0,
+        invoices: metricsData.invoices || 0,
+        revenue: metricsData.total_sales || 0
+      });
+      
+      // Fetch revenue data for the current year
+      const summaryResponse = await reportAPI.getSummary(startOfYear, endOfYear);
+      const summaryData = summaryResponse.data.data;
+      
+      // Process monthly revenue data
+      const monthlyRevenue = {};
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      
+      summaryData.forEach(item => {
+        const date = new Date(item.period);
+        const monthName = months[date.getMonth()];
+        
+        if (!monthlyRevenue[monthName]) {
+          monthlyRevenue[monthName] = 0;
+        }
+        monthlyRevenue[monthName] += item.sales || 0;
+      });
+      
+      const revenueChartData = months.map(month => ({
+        month,
+        revenue: monthlyRevenue[month] || 0
+      }));
+      
+      setRevenueData(revenueChartData);
+      
+      // Fetch expense data
+      const expensesResponse = await reportAPI.getExpenseReport(startOfYear, endOfYear);
+      const expensesData = expensesResponse.data.data;
+      
+      // Process expense data by category
+      const expensesByCategory = {};
+      
+      expensesData.forEach(expense => {
+        const category = expense.category || 'Other';
+        if (!expensesByCategory[category]) {
+          expensesByCategory[category] = 0;
+        }
+        expensesByCategory[category] += expense.amount || 0;
+      });
+      
+      const expenseChartData = Object.entries(expensesByCategory).map(([category, amount]) => ({
+        category,
+        amount
+      }));
+      
+      setExpenseData(expenseChartData);
+      
+      // Fetch recent activity (customers, payments, invoices, and expenses)
+      const [customersResponse, invoicesResponse, paymentsResponse, expensesDataResponse] = await Promise.all([
+        customerAPI.getAll(5, 0), // Get last 5 customers
+        reportAPI.getInvoiceSummary(startOfYear, endOfYear),
+        reportAPI.getPaymentReport(startOfYear, endOfYear),
+        reportAPI.getExpenseReport(startOfYear, endOfYear)
+      ]);
+      
+      const customers = customersResponse.data.data.slice(0, 3);
+      const invoices = invoicesResponse.data.data.slice(0, 3);
+      const payments = paymentsResponse.data.data.slice(0, 3);
+      const expenses = expensesDataResponse.data.data.slice(0, 3);
+      
+      const activities = [];
+      
+      // Add customer activities
+      customers.forEach(customer => {
+        activities.push({
+          type: 'Customer',
+          icon: 'Users',
+          description: `New customer ${customer.name} added${customer.business_name ? ` (${customer.business_name})` : ''}`,
+          details: `Mobile: ${customer.mobile || 'N/A'} | Type: ${customer.customer_type || 'N/A'}`,
+          amount: null,
+          time: formatRelativeTime(customer.created_at),
+          status: customer.status === 'active' ? 'success' : 'warning',
+          customerType: customer.customer_type,
+          customerName: customer.name,
+          businessName: customer.business_name
+        });
+      });
+      
+      // Add invoice activities
+      invoices.forEach(invoice => {
+        activities.push({
+          type: 'Invoice',
+          icon: 'FileText',
+          description: `Invoice ${invoice.invoice_number} created`,
+          details: `Customer: ${invoice.customer_name} | Amount: ${formatPKR(invoice.total_amount || 0)}`,
+          amount: invoice.total_amount || 0,
+          time: formatRelativeTime(invoice.invoice_date),
+          status: invoice.status === 'paid' ? 'success' : invoice.status === 'partial' ? 'warning' : 'pending',
+          invoiceNumber: invoice.invoice_number,
+          customerName: invoice.customer_name
+        });
+      });
+      
+      // Add payment activities
+      payments.forEach(payment => {
+        activities.push({
+          type: 'Payment',
+          icon: 'DollarSign',
+          description: `Payment received from ${payment.customer}`,
+          details: `Method: ${payment.method || 'N/A'} | Amount: ${formatPKR(payment.amount || 0)}`,
+          amount: payment.amount || 0,
+          time: formatRelativeTime(payment.payment_date),
+          status: 'success',
+          paymentMethod: payment.method,
+          customerName: payment.customer
+        });
+      });
+      
+      // Add expense activities
+      expenses.forEach(expense => {
+        activities.push({
+          type: 'Expense',
+          icon: 'TrendingUp',
+          description: `Expense: ${expense.description || expense.category}`,
+          details: `Category: ${expense.category || 'N/A'} | Amount: ${formatPKR(expense.amount || 0)}`,
+          amount: expense.amount || 0,
+          time: formatRelativeTime(expense.date),
+          status: 'pending',
+          expenseCategory: expense.category,
+          expenseDescription: expense.description
+        });
+      });
+      
+      // Sort all activities by time (most recent first)
+      activities.sort((a, b) => {
+        const timeA = a.time.includes('ago') ? 0 : new Date(a.time).getTime();
+        const timeB = b.time.includes('ago') ? 0 : new Date(b.time).getTime();
+        return timeB - timeA;
+      });
+      
+      setRecentActivity(activities.slice(0, 8));
+      
+    } catch (error) {
+      console.error('Error fetching dashboard data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const formatRelativeTime = (dateString) => {
+    if (!dateString) return 'Unknown time';
+    
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now - date;
+    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
+    const diffDays = Math.floor(diffHours / 24);
+    
+    if (diffHours < 1) return 'Just now';
+    if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
+    if (diffDays < 7) return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+    
+    return date.toLocaleDateString();
+  };
+
+  const formatPKR = (amount) => {
+    return `PKR ${Number(amount || 0).toLocaleString()}`;
+  };
+
+  const StatCard = ({ icon: Icon, label, value, trend, color }) => (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+      className="card p-6"
+    >
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <p className="text-sm font-medium text-slate-600 dark:text-slate-400 truncate">{label}</p>
+        <div className={`p-2.5 rounded-lg shrink-0 ${color}`}>
+          <Icon size={20} className="text-white" />
+        </div>
+      </div>
+      <p className="text-2xl font-bold text-slate-900 dark:text-white break-words leading-tight">{value}</p>
+      {trend && (
+        <p className="text-xs text-green-600 dark:text-green-400 mt-2 flex items-center gap-1">
+          <TrendingUp size={14} /> {trend}% from last month
+        </p>
+      )}
+    </motion.div>
+  );
+
+  return (
+    <div className="space-y-8">
+      {/* Header */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.3 }}
+      >
+        <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Dashboard</h1>
+        <p className="text-slate-600 dark:text-slate-400 mt-2">
+          Welcome back, {user?.firstName}! Here's your financial overview.
+        </p>
+      </motion.div>
+
+      {loading ? (
+        <div className="flex items-center justify-center py-12">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+        </div>
+      ) : (
+        <>
+      {/* Metrics Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+        <StatCard
+          icon={DollarSign}
+          label="Outstanding Amount"
+          value={formatPKR(metrics.outstanding)}
+          trend={null}
+          color="bg-red-600"
+        />
+        <StatCard
+          icon={Users}
+          label="Total Customers"
+          value={metrics.customers}
+          trend={null}
+          color="bg-blue-600"
+        />
+        <StatCard
+          icon={FileText}
+          label="Total Invoices"
+          value={metrics.invoices}
+          trend={null}
+          color="bg-purple-600"
+        />
+        <StatCard
+          icon={TrendingUp}
+          label="Total Revenue"
+          value={formatPKR(metrics.revenue)}
+          trend={null}
+          color="bg-green-600"
+        />
+      </div>
+
+      {/* Charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Revenue Chart */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, delay: 0.1 }}
+          className="card p-6"
+        >
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-6">Revenue Trend</h2>
+          <ResponsiveContainer width="100%" height={300}>
+            <LineChart data={revenueData}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+              <XAxis dataKey="month" stroke="#94a3b8" />
+              <YAxis stroke="#94a3b8" />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: '#1e293b',
+                  border: 'none',
+                  borderRadius: '8px',
+                  color: '#f1f5f9'
+                }}
+              />
+              <Line
+                type="monotone"
+                dataKey="revenue"
+                stroke="#0ea5e9"
+                strokeWidth={2}
+                dot={{ fill: '#0ea5e9', r: 4 }}
+                activeDot={{ r: 6 }}
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        </motion.div>
+
+        {/* Expense Chart */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, delay: 0.2 }}
+          className="card p-6"
+        >
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-6">Expenses by Category</h2>
+          <ResponsiveContainer width="100%" height={300}>
+            <BarChart data={expenseData}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+              <XAxis dataKey="category" stroke="#94a3b8" />
+              <YAxis stroke="#94a3b8" />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: '#1e293b',
+                  border: 'none',
+                  borderRadius: '8px',
+                  color: '#f1f5f9'
+                }}
+              />
+              <Bar dataKey="amount" fill="#8b5cf6" radius={[8, 8, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </motion.div>
+      </div>
+
+      {/* Recent Activity */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, delay: 0.3 }}
+        className="card p-6"
+      >
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-6">Recent Activity</h2>
+        <div className="space-y-3">
+          {recentActivity.length > 0 ? (
+            recentActivity.map((activity, idx) => {
+              const getActivityIcon = (type, icon) => {
+                const iconProps = { size: 18, className: "text-slate-600 dark:text-slate-400" };
+                switch (type) {
+                  case 'Customer':
+                    return icon === 'Users' ? <Users {...iconProps} /> : <User {...iconProps} />;
+                  case 'Invoice':
+                    return <FileText {...iconProps} />;
+                  case 'Payment':
+                    return <DollarSign {...iconProps} />;
+                  case 'Expense':
+                    return <TrendingUp {...iconProps} />;
+                  default:
+                    return <Clock {...iconProps} />;
+                }
+              };
+
+              const getStatusColor = (status) => {
+                switch (status) {
+                  case 'success':
+                    return 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400';
+                  case 'warning':
+                    return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400';
+                  case 'pending':
+                    return 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400';
+                  default:
+                    return 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400';
+                }
+              };
+
+              const getTypeColor = (type) => {
+                switch (type) {
+                  case 'Customer':
+                    return 'text-blue-600 dark:text-blue-400';
+                  case 'Invoice':
+                    return 'text-purple-600 dark:text-purple-400';
+                  case 'Payment':
+                    return 'text-green-600 dark:text-green-400';
+                  case 'Expense':
+                    return 'text-orange-600 dark:text-orange-400';
+                  default:
+                    return 'text-slate-600 dark:text-slate-400';
+                }
+              };
+
+              return (
+                <div key={idx} className="flex items-start justify-between p-4 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors duration-200">
+                  <div className="flex items-start space-x-3">
+                    <div className="flex-shrink-0 p-2 bg-slate-100 dark:bg-slate-700 rounded-lg">
+                      {getActivityIcon(activity.type, activity.icon)}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center space-x-2 mb-1">
+                        <p className={`font-semibold text-sm ${getTypeColor(activity.type)}`}>
+                          {activity.type}
+                        </p>
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${getStatusColor(activity.status)}`}>
+                          {activity.status}
+                        </span>
+                      </div>
+                      <p className="text-sm font-medium text-slate-900 dark:text-white mb-1">
+                        {activity.description}
+                      </p>
+                      {activity.details && (
+                        <p className="text-xs text-slate-600 dark:text-slate-400 mb-2">
+                          {activity.details}
+                        </p>
+                      )}
+                      <div className="flex items-center space-x-4 text-xs text-slate-500 dark:text-slate-400">
+                        <span className="flex items-center space-x-1">
+                          <Clock size={12} />
+                          <span>{activity.time}</span>
+                        </span>
+                        {activity.amount !== null && activity.amount !== undefined && (
+                          <span className="font-medium">
+                            Amount: {formatPKR(activity.amount)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          ) : (
+            <div className="text-center py-8">
+              <Clock size={48} className="mx-auto text-slate-300 dark:text-slate-600 mb-4" />
+              <p className="text-slate-500 dark:text-slate-400">No recent activity found</p>
+            </div>
+          )}
+        </div>
+      </motion.div>
+        </>
+      )}
+    </div>
+  );
+};
+
+export default Dashboard;

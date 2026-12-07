@@ -1,0 +1,256 @@
+@import 'tailwindcss/base';
+@import 'tailwindcss/components';
+@import 'tailwindcss/utilities';
+
+* {
+  border-color: rgb(56, 64, 75);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: white;
+  color: rgb(15, 23, 42);
+  transition-property: background-color, color;
+  transition-duration: 300ms;
+}
+
+input,
+textarea,
+select {
+  outline: none;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: 2px solid rgb(14, 165, 233);
+  outline-offset: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  * {
+    border-color: rgb(55, 65, 81);
+  }
+
+  body {
+    background-color: rgb(3, 7, 18);
+    color: rgb(241, 245, 249);
+  }
+
+  input:focus,
+  textarea:focus,
+  select:focus {
+    outline-offset: 0;
+  }
+}
+
+/* Button Styles */
+.btn-primary {
+  padding: 0.5rem 1rem;
+  background-color: rgb(37, 99, 235);
+  color: white;
+  border-radius: 0.5rem;
+  font-weight: 500;
+  transition-property: background-color;
+  transition-duration: 200ms;
+  cursor: pointer;
+}
+
+.btn-primary:hover {
+  background-color: rgb(29, 78, 216);
+}
+
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  padding: 0.5rem 1rem;
+  background-color: rgb(241, 245, 249);
+  color: rgb(15, 23, 42);
+  border-radius: 0.5rem;
+  font-weight: 500;
+  transition-property: background-color;
+  transition-duration: 200ms;
+}
+
+.btn-secondary:hover {
+  background-color: rgb(226, 232, 240);
+}
+
+.btn-ghost {
+  padding: 0.5rem 1rem;
+  color: rgb(71, 85, 105);
+  border-radius: 0.5rem;
+  font-weight: 500;
+  transition-property: background-color;
+  transition-duration: 200ms;
+}
+
+.btn-ghost:hover {
+  background-color: rgb(241, 245, 249);
+}
+
+/* Card Styles */
+.card {
+  background-color: white;
+  border-radius: 0.75rem;
+  border: 1px solid rgb(226, 232, 240);
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+}
+
+.card-lg {
+  background-color: white;
+  border-radius: 0.75rem;
+  border: 1px solid rgb(226, 232, 240);
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+/* Input Styles */
+.input-field {
+  width: 100%;
+  padding: 0.5rem 1rem;
+  background-color: white;
+  border: 1px solid rgb(226, 232, 240);
+  border-radius: 0.5rem;
+  color: rgb(15, 23, 42);
+}
+
+.input-field::placeholder {
+  color: rgb(148, 163, 184);
+}
+
+/* Badge Styles */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.badge-primary {
+  background-color: rgb(219, 234, 254);
+  color: rgb(30, 58, 138);
+}
+
+.badge-success {
+  background-color: rgb(220, 252, 231);
+  color: rgb(22, 101, 52);
+}
+
+.badge-warning {
+  background-color: rgb(254, 243, 199);
+  color: rgb(120, 53, 15);
+}
+
+.badge-danger {
+  background-color: rgb(254, 226, 226);
+  color: rgb(127, 29, 29);
+}
+
+/* Table Styles */
+.table-cell {
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  color: rgb(15, 23, 42);
+}
+
+.table-header {
+  padding: 0.75rem 1rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgb(71, 85, 105);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Utility Classes */
+.transition-smooth {
+  transition-property: all;
+  transition-duration: 300ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Dark Mode Styles */
+@media (prefers-color-scheme: dark) {
+  .btn-secondary {
+    background-color: rgb(30, 41, 59);
+    color: rgb(241, 245, 249);
+  }
+
+  .btn-secondary:hover {
+    background-color: rgb(51, 65, 85);
+  }
+
+  .btn-ghost {
+    color: rgb(148, 163, 184);
+  }
+
+  .btn-ghost:hover {
+    background-color: rgb(30, 41, 59);
+  }
+
+  .card {
+    background-color: rgb(15, 23, 42);
+    border-color: rgb(51, 65, 85);
+  }
+
+  .card-lg {
+    background-color: rgb(15, 23, 42);
+    border-color: rgb(51, 65, 85);
+  }
+
+  .input-field {
+    background-color: rgb(30, 41, 59);
+    border-color: rgb(51, 65, 85);
+    color: rgb(241, 245, 249);
+  }
+
+  .input-field::placeholder {
+    color: rgb(100, 116, 139);
+  }
+
+  .badge-primary {
+    background-color: rgb(30, 58, 138);
+    color: rgb(191, 219, 254);
+  }
+
+  .badge-success {
+    background-color: rgb(6, 78, 59);
+    color: rgb(167, 243, 208);
+  }
+
+  .badge-warning {
+    background-color: rgb(120, 53, 15);
+    color: rgb(254, 243, 199);
+  }
+
+  .badge-danger {
+    background-color: rgb(127, 29, 29);
+    color: rgb(254, 226, 226);
+  }
+
+  .badge-blue {
+    background-color: rgb(29, 78, 216);
+    color: rgb(219, 234, 254);
+  }
+
+  .badge-green {
+    background-color: rgb(22, 163, 74);
+    color: rgb(220, 252, 231);
+  }
+
+  .table-cell {
+    color: rgb(241, 245, 249);
+  }
+
+  .table-header {
+    color: rgb(148, 163, 184);
+  }
+}

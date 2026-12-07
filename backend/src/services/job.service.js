@@ -1,0 +1,276 @@
+import { JobRepository } from '../repositories/job.repository.js';
+import { JobOperationRepository } from '../repositories/job-operation.repository.js';
+import { CustomerRepository } from '../repositories/customer.repository.js';
+import { InvoiceRepository } from '../repositories/invoice.repository.js';
+import { OperationRepository } from '../repositories/operation.repository.js';
+import { MachineRepository } from '../repositories/machine.repository.js';
+import { OperatorRepository } from '../repositories/operator.repository.js';
+import { DieRepository } from '../repositories/die.repository.js';
+import { NotFoundError, ValidationError } from '../utils/errors.js';
+import logger from '../config/logger.js';
+
+export class JobService {
+  constructor() {
+    this.jobRepository = new JobRepository();
+    this.jobOperationRepository = new JobOperationRepository();
+    this.customerRepository = new CustomerRepository();
+    this.invoiceRepository = new InvoiceRepository();
+    this.operationRepository = new OperationRepository();
+    this.machineRepository = new MachineRepository();
+    this.operatorRepository = new OperatorRepository();
+    this.dieRepository = new DieRepository();
+  }
+
+  async createJob(data, userId) {
+    if (!data || !data.customer_id) {
+      throw new ValidationError('Customer is required to create a job');
+    }
+
+    const customer = await this.customerRepository.findById(data.customer_id);
+    if (!customer) {
+      throw new NotFoundError('Customer');
+    }
+
+    const jobNumber = await this.jobRepository.getNextJobNumber();
+
+    const job = await this.jobRepository.create({
+      job_number: jobNumber,
+      customer_id: data.customer_id,
+      description: data.description || null,
+      status: data.status || 'pending',
+      job_date: data.job_date || new Date().toISOString().slice(0, 10),
+      due_date: data.due_date || null,
+      notes: data.notes || null,
+      created_by: userId || null
+    });
+
+    logger.info(`Job created: ${job.job_number} for customer ${data.customer_id}`);
+    return this.formatJob(job);
+  }
+
+  // The single Job-ID screen per BRD Section 2: customer, every operation in
+  // sequence, completed/pending breakdown, total wastage, current status.
+  async getJob(jobId) {
+    const job = await this.jobRepository.findById(jobId);
+    if (!job) {
+      throw new NotFoundError('Job');
+    }
+    return this.buildJobDetail(job);
+  }
+
+  async getJobByNumber(jobNumber) {
+    const job = await this.jobRepository.findByNumber(jobNumber);
+    if (!job) {
+      throw new NotFoundError('Job');
+    }
+    return this.buildJobDetail(job);
+  }
+
+  async buildJobDetail(job) {
+    const customer = await this.customerRepository.findById(job.customer_id);
+    const operationRows = await this.jobOperationRepository.findByJob(job.id);
+    const activeOperations = await this.operationRepository.findActive();
+
+    const loggedOperationIds = new Set(operationRows.map((r) => r.operation_id));
+    const pendingOperations = activeOperations
+      .filter((op) => !loggedOperationIds.has(op.id))
+      .map((op) => ({ id: op.id, name: op.name, sort_order: op.sort_order }));
+
+    const totals = operationRows.reduce(
+      (acc, r) => {
+        acc.total_processed += Number(r.quantity_processed || 0);
+        acc.total_rejected += Number(r.rejected_quantity || 0);
+        acc.total_wastage += Number(r.wastage_quantity || 0);
+        return acc;
+      },
+      { total_processed: 0, total_rejected: 0, total_wastage: 0 }
+    );
+
+    let invoice = null;
+    if (job.invoice_id) {
+      invoice = await this.invoiceRepository.findById(job.invoice_id);
+    }
+
+    return {
+      ...this.formatJob(job),
+      customer: customer
+        ? { id: customer.id, name: customer.name, business_name: customer.business_name, mobile: customer.mobile }
+        : null,
+      invoice: invoice
+        ? { id: invoice.id, invoice_number: invoice.invoice_number, total_amount: invoice.total_amount, payment_status: invoice.payment_status }
+        : null,
+      operations: operationRows.map((r) => ({
+        id: r.id,
+        operation_id: r.operation_id,
+        operation_name: r.operation_name,
+        operator_id: r.operator_id,
+        operator_name: r.operator_name,
+        machine_id: r.machine_id,
+        machine_name: r.machine_name,
+        die_id: r.die_id,
+        die_number: r.die_number,
+        operation_date: r.operation_date,
+        quantity_processed: Number(r.quantity_processed || 0),
+        rejected_quantity: Number(r.rejected_quantity || 0),
+        wastage_quantity: Number(r.wastage_quantity || 0),
+        status: r.status,
+        notes: r.notes
+      })),
+      pending_operations: pendingOperations,
+      completed_operations: operationRows.filter((r) => r.status === 'done').map((r) => r.operation_name),
+      totals
+    };
+  }
+
+  async getAllJobs(options = {}) {
+    const jobs = await this.jobRepository.search(options);
+    return jobs.map((j) => ({
+      ...this.formatJob(j),
+      customer_name: j.customer_business_name || j.customer_name
+    }));
+  }
+
+  async updateJob(jobId, data) {
+    const job = await this.jobRepository.findById(jobId);
+    if (!job) {
+      throw new NotFoundError('Job');
+    }
+
+    if (data.invoice_id) {
+      const invoice = await this.invoiceRepository.findById(data.invoice_id);
+      if (!invoice) {
+        throw new NotFoundError('Invoice');
+      }
+    }
+
+    const updateData = {};
+    if (data.customer_id !== undefined) updateData.customer_id = data.customer_id;
+    if (data.description !== undefined) updateData.description = data.description;
+    if (data.invoice_id !== undefined) updateData.invoice_id = data.invoice_id;
+    if (data.status !== undefined) updateData.status = data.status;
+    if (data.job_date !== undefined) updateData.job_date = data.job_date;
+    if (data.due_date !== undefined) updateData.due_date = data.due_date;
+    if (data.notes !== undefined) updateData.notes = data.notes;
+
+    const updated = await this.jobRepository.update(jobId, updateData);
+    logger.info(`Job updated: ${jobId}`);
+    return this.formatJob(updated);
+  }
+
+  async deleteJob(jobId) {
+    const job = await this.jobRepository.findById(jobId);
+    if (!job) {
+      throw new NotFoundError('Job');
+    }
+
+    await this.jobRepository.delete(jobId);
+    logger.info(`Job deleted: ${jobId}`);
+    return true;
+  }
+
+  async addJobOperation(jobId, data, userId) {
+    const job = await this.jobRepository.findById(jobId);
+    if (!job) {
+      throw new NotFoundError('Job');
+    }
+
+    if (!data || !data.operation_id) {
+      throw new ValidationError('An operation is required');
+    }
+
+    const operation = await this.operationRepository.findById(data.operation_id);
+    if (!operation) {
+      throw new NotFoundError('Operation');
+    }
+
+    if (data.operator_id) {
+      const operator = await this.operatorRepository.findById(data.operator_id);
+      if (!operator) {
+        throw new NotFoundError('Operator');
+      }
+    }
+
+    if (data.machine_id) {
+      const machine = await this.machineRepository.findById(data.machine_id);
+      if (!machine) {
+        throw new NotFoundError('Machine');
+      }
+    }
+
+    if (data.die_id) {
+      const die = await this.dieRepository.findById(data.die_id);
+      if (!die) {
+        throw new NotFoundError('Die');
+      }
+    }
+
+    const jobOperation = await this.jobOperationRepository.create({
+      job_id: jobId,
+      operation_id: data.operation_id,
+      operator_id: data.operator_id || null,
+      machine_id: data.machine_id || null,
+      die_id: data.die_id || null,
+      operation_date: data.operation_date || new Date().toISOString().slice(0, 10),
+      quantity_processed: Number(data.quantity_processed || 0),
+      rejected_quantity: Number(data.rejected_quantity || 0),
+      wastage_quantity: Number(data.wastage_quantity || 0),
+      status: data.status || 'pending',
+      notes: data.notes || null,
+      created_by: userId || null
+    });
+
+    logger.info(`Operation ${operation.name} logged for job ${job.job_number}`);
+    return jobOperation;
+  }
+
+  async updateJobOperation(jobOperationId, data) {
+    const jobOperation = await this.jobOperationRepository.findById(jobOperationId);
+    if (!jobOperation) {
+      throw new NotFoundError('Job operation');
+    }
+
+    const updateData = {};
+    if (data.operator_id !== undefined) updateData.operator_id = data.operator_id;
+    if (data.machine_id !== undefined) updateData.machine_id = data.machine_id;
+    if (data.die_id !== undefined) updateData.die_id = data.die_id;
+    if (data.operation_date !== undefined) updateData.operation_date = data.operation_date;
+    if (data.quantity_processed !== undefined) updateData.quantity_processed = Number(data.quantity_processed);
+    if (data.rejected_quantity !== undefined) updateData.rejected_quantity = Number(data.rejected_quantity);
+    if (data.wastage_quantity !== undefined) updateData.wastage_quantity = Number(data.wastage_quantity);
+    if (data.status !== undefined) updateData.status = data.status;
+    if (data.notes !== undefined) updateData.notes = data.notes;
+
+    const updated = await this.jobOperationRepository.update(jobOperationId, updateData);
+    logger.info(`Job operation updated: ${jobOperationId}`);
+    return updated;
+  }
+
+  async deleteJobOperation(jobOperationId) {
+    const jobOperation = await this.jobOperationRepository.findById(jobOperationId);
+    if (!jobOperation) {
+      throw new NotFoundError('Job operation');
+    }
+
+    await this.jobOperationRepository.delete(jobOperationId);
+    logger.info(`Job operation deleted: ${jobOperationId}`);
+    return true;
+  }
+
+  formatJob(job) {
+    return {
+      id: job.id,
+      job_number: job.job_number,
+      customer_id: job.customer_id,
+      description: job.description,
+      invoice_id: job.invoice_id,
+      status: job.status,
+      job_date: job.job_date,
+      due_date: job.due_date,
+      notes: job.notes,
+      created_at: job.created_at,
+      updated_at: job.updated_at
+    };
+  }
+}
+
+export default JobService;

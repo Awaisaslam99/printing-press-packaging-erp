@@ -1,0 +1,14 @@
+{
+  "name": "printing-press-accounting-desktop",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0"
+  },
+  "scripts": {
+    "tauri:copy-node": "node ./scripts/tauri/copy-node.js",
+    "tauri:prepare": "npm --prefix frontend run build && node ./scripts/tauri/sync-frontend.js",
+    "tauri:dev": "npm run tauri:copy-node && tauri dev",
+    "tauri:build": "npm run tauri:prepare && npm run tauri:copy-node && tauri build"
+  }
+}

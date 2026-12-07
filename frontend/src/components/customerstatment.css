@@ -1,0 +1,188 @@
+@page { size: A4; margin: 10mm; }
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: Arial, sans-serif;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+.customer-statement {
+  padding: 10mm;
+}
+
+.header-img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.title {
+  margin: 12px 0 6px;
+  font-size: 20px;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+
+.meta {
+  margin: 0 0 14px;
+  font-size: 11px;
+  text-align: center;
+  color: #475569;
+}
+
+.section {
+  margin-top: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.section-header {
+  background: #0ea5e9;
+  color: #ffffff;
+  padding: 10px 12px;
+  font-weight: 700;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.section-body {
+  padding: 12px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+}
+
+.kv {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.k {
+  font-size: 11px;
+  color: #64748b;
+  min-width: 120px;
+}
+
+.v {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.badges {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.badge {
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
+  font-weight: 700;
+}
+
+.badge-danger {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+.badge-success {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+.badge-warning {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th, td {
+  border: 1px solid #e2e8f0;
+  padding: 7px 8px;
+  font-size: 11px;
+}
+
+th {
+  background: #f8fafc;
+  color: #334155;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 10px;
+  text-align: left;
+}
+
+td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.row-alt {
+  background: #fbfdff;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+}
+
+.summary-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #ffffff;
+}
+
+.summary-label {
+  font-size: 10px;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 6px;
+}
+
+.summary-value {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.empty {
+  padding: 18px;
+  text-align: center;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.footer {
+  margin-top: 14px;
+  text-align: center;
+  color: #64748b;
+  font-size: 10px;
+}
+
+@media print {
+  .customer-statement {
+    padding: 0;
+  }
+}

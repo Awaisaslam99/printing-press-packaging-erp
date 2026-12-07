@@ -1,0 +1,38 @@
+.invoice-print-container {
+  padding: 20px;
+}
+
+.invoice-actions {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.invoice-actions button {
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+@media print {
+  .invoice-actions {
+    display: none;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: white;
+  }
+
+  .invoice-document {
+    box-shadow: none;
+    page-break-after: always;
+  }
+}
+
+@page {
+  size: A4;
+  margin: 0;
+}

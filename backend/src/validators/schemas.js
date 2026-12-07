@@ -1,0 +1,308 @@
+import Joi from 'joi';
+
+export const authSchemas = {
+  register: Joi.object({
+    email: Joi.string().email().required(),
+    password: Joi.string().min(6).required(),
+    first_name: Joi.string().max(100).required(),
+    last_name: Joi.string().max(100).required(),
+    phone: Joi.string().max(20).optional()
+  }),
+
+  login: Joi.object({
+    email: Joi.string().email().required(),
+    password: Joi.string().required()
+  }),
+
+  refreshToken: Joi.object({
+    refreshToken: Joi.string().required()
+  })
+};
+
+export const customerSchemas = {
+  create: Joi.object({
+    customer_type: Joi.string().valid('business', 'walk-through').required(),
+    // Common fields for both customer types
+    name: Joi.string().max(255).required(),
+    mobile: Joi.string().max(20).required(),
+    // Business Customer specific fields
+    business_name: Joi.string().max(255).when('customer_type', {
+      is: 'business',
+      then: Joi.required(),
+      otherwise: Joi.forbidden()
+    }),
+    cnic: Joi.string().max(20).when('customer_type', {
+      is: 'business',
+      then: Joi.required(),
+      otherwise: Joi.forbidden()
+    }),
+    address: Joi.string().when('customer_type', {
+      is: 'business',
+      then: Joi.required(),
+      otherwise: Joi.forbidden()
+    }),
+    // Common optional fields
+    status: Joi.string().valid('active', 'inactive', 'blocked').optional()
+  }),
+
+  update: Joi.object({
+    customer_type: Joi.string().valid('business', 'walk-through').optional(),
+    business_name: Joi.string().max(255).optional(),
+    name: Joi.string().max(255).optional(),
+    mobile: Joi.string().max(20).optional(),
+    cnic: Joi.string().max(20).optional(),
+    email: Joi.string().email().optional(),
+    phone: Joi.string().max(20).optional(),
+    address: Joi.string().optional(),
+    status: Joi.string().valid('active', 'inactive', 'blocked').optional()
+  })
+};
+
+export const invoiceSchemas = {
+  create: Joi.object({
+    invoice_type: Joi.string().valid('business', 'walk-through', 'temporary').required(),
+    customer_id: Joi.number().integer().when('invoice_type', {
+      is: 'business',
+      then: Joi.required(),
+      otherwise: Joi.optional()
+    }),
+    name: Joi.string().max(255).when('invoice_type', {
+      is: Joi.string().valid('walk-through', 'temporary'),
+      then: Joi.required(),
+      otherwise: Joi.optional()
+    }),
+    customer_mobile: Joi.string().max(20).when('invoice_type', {
+      is: Joi.string().valid('walk-through', 'temporary'),
+      then: Joi.required(),
+      otherwise: Joi.optional()
+    }),
+    invoice_date: Joi.date().required(),
+    due_date: Joi.date().required(),
+    discount_amount: Joi.number().min(0).default(0),
+    tax_amount: Joi.number().min(0).default(0),
+    status: Joi.string().valid('Unpaid', 'Partial', 'Paid').default('Unpaid'),
+    notes: Joi.string().allow('').optional().allow(''),
+    items: Joi.array().items(
+      Joi.object({
+        description: Joi.string().required(),
+        quantity: Joi.number().positive().required(),
+        unit_price: Joi.number().min(0).required()
+      })
+    ).min(1).required()
+  }),
+
+  update: Joi.object({
+    invoice_type: Joi.string().valid('business', 'walk-through', 'temporary').optional(),
+    customer_id: Joi.number().integer().optional(),
+    invoice_date: Joi.date().optional(),
+    due_date: Joi.date().optional(),
+    po_number: Joi.string().max(50).optional(),
+    description: Joi.string().optional(),
+    subtotal: Joi.number().min(0).optional(),
+    tax_amount: Joi.number().min(0).optional(),
+    discount_amount: Joi.number().min(0).optional(),
+    shipping_cost: Joi.number().min(0).optional(),
+    total_amount: Joi.number().min(0).optional(),
+    notes: Joi.string().allow('').optional().allow(''),
+    status: Joi.string().valid('draft', 'sent', 'viewed', 'paid', 'overdue', 'cancelled', 'Unpaid', 'Partial', 'Paid').optional()
+  })
+};
+
+export const paymentSchemas = {
+  create: Joi.object({
+    invoice_id: Joi.number().integer().allow(null).optional(),
+    customer_id: Joi.number().integer().required(),
+    amount: Joi.number().positive().required(),
+    payment_date: Joi.date().required(),
+    payment_method: Joi.string().valid('cash', 'check', 'bank_transfer', 'credit_card', 'online', 'other').required(),
+    reference_number: Joi.string().max(100).allow('').optional(),
+    notes: Joi.string().allow('').optional()
+  }),
+
+  update: Joi.object({
+    amount: Joi.number().positive().optional(),
+    payment_date: Joi.date().optional(),
+    payment_method: Joi.string().valid('cash', 'check', 'bank_transfer', 'credit_card', 'online', 'other').optional(),
+    reference_number: Joi.string().max(100).allow('').optional(),
+    notes: Joi.string().allow('').optional(),
+    status: Joi.string().valid('pending', 'completed', 'failed', 'cancelled').optional()
+  })
+};
+
+export const machineSchemas = {
+  create: Joi.object({
+    name: Joi.string().max(255).required(),
+    machine_type: Joi.string().max(100).allow('', null).optional(),
+    status: Joi.string().valid('active', 'inactive', 'under_maintenance').optional(),
+    notes: Joi.string().allow('', null).optional()
+  }),
+
+  update: Joi.object({
+    name: Joi.string().max(255).optional(),
+    machine_type: Joi.string().max(100).allow('', null).optional(),
+    status: Joi.string().valid('active', 'inactive', 'under_maintenance').optional(),
+    notes: Joi.string().allow('', null).optional()
+  })
+};
+
+export const operatorSchemas = {
+  create: Joi.object({
+    name: Joi.string().max(255).required(),
+    phone: Joi.string().max(20).allow('', null).optional(),
+    status: Joi.string().valid('active', 'inactive').optional(),
+    notes: Joi.string().allow('', null).optional()
+  }),
+
+  update: Joi.object({
+    name: Joi.string().max(255).optional(),
+    phone: Joi.string().max(20).allow('', null).optional(),
+    status: Joi.string().valid('active', 'inactive').optional(),
+    notes: Joi.string().allow('', null).optional()
+  })
+};
+
+export const operationSchemas = {
+  create: Joi.object({
+    name: Joi.string().max(100).required(),
+    requires_die: Joi.boolean().optional(),
+    sort_order: Joi.number().integer().optional(),
+    is_active: Joi.boolean().optional()
+  }),
+
+  update: Joi.object({
+    name: Joi.string().max(100).optional(),
+    requires_die: Joi.boolean().optional(),
+    sort_order: Joi.number().integer().optional(),
+    is_active: Joi.boolean().optional()
+  })
+};
+
+export const dieSchemas = {
+  create: Joi.object({
+    die_number: Joi.string().max(100).required(),
+    die_type: Joi.string().max(100).allow('', null).optional(),
+    status: Joi.string().valid('active', 'retired').optional(),
+    notes: Joi.string().allow('', null).optional()
+  }),
+
+  update: Joi.object({
+    die_number: Joi.string().max(100).optional(),
+    die_type: Joi.string().max(100).allow('', null).optional(),
+    status: Joi.string().valid('active', 'retired').optional(),
+    notes: Joi.string().allow('', null).optional()
+  })
+};
+
+export const partnerSchemas = {
+  create: Joi.object({
+    name: Joi.string().max(255).required(),
+    partner_type: Joi.string().valid('material_vendor', 'outsourcing', 'both').optional(),
+    phone: Joi.string().max(20).allow('', null).optional(),
+    address: Joi.string().allow('', null).optional(),
+    opening_balance: Joi.number().optional(),
+    status: Joi.string().valid('active', 'inactive').optional(),
+    notes: Joi.string().allow('', null).optional()
+  }),
+
+  update: Joi.object({
+    name: Joi.string().max(255).optional(),
+    partner_type: Joi.string().valid('material_vendor', 'outsourcing', 'both').optional(),
+    phone: Joi.string().max(20).allow('', null).optional(),
+    address: Joi.string().allow('', null).optional(),
+    opening_balance: Joi.number().optional(),
+    status: Joi.string().valid('active', 'inactive').optional(),
+    notes: Joi.string().allow('', null).optional()
+  })
+};
+
+export const materialSchemas = {
+  create: Joi.object({
+    name: Joi.string().max(255).required(),
+    category: Joi.string().valid('paper', 'sticker', 'ink', 'lamination', 'other').required(),
+    gsm: Joi.string().max(20).allow('', null).optional(),
+    size: Joi.string().max(50).allow('', null).optional(),
+    unit: Joi.string().max(20).optional(),
+    reorder_level: Joi.number().min(0).optional(),
+    current_stock: Joi.number().min(0).optional(),
+    status: Joi.string().valid('active', 'inactive').optional(),
+    notes: Joi.string().allow('', null).optional()
+  }),
+
+  update: Joi.object({
+    name: Joi.string().max(255).optional(),
+    category: Joi.string().valid('paper', 'sticker', 'ink', 'lamination', 'other').optional(),
+    gsm: Joi.string().max(20).allow('', null).optional(),
+    size: Joi.string().max(50).allow('', null).optional(),
+    unit: Joi.string().max(20).optional(),
+    reorder_level: Joi.number().min(0).optional(),
+    status: Joi.string().valid('active', 'inactive').optional(),
+    notes: Joi.string().allow('', null).optional()
+  })
+};
+
+export const jobSchemas = {
+  create: Joi.object({
+    customer_id: Joi.number().integer().required(),
+    description: Joi.string().allow('', null).optional(),
+    status: Joi.string().valid('pending', 'in_progress', 'done', 'on_hold', 'cancelled').optional(),
+    job_date: Joi.date().optional(),
+    due_date: Joi.date().allow(null).optional(),
+    notes: Joi.string().allow('', null).optional()
+  }),
+
+  update: Joi.object({
+    customer_id: Joi.number().integer().optional(),
+    description: Joi.string().allow('', null).optional(),
+    invoice_id: Joi.number().integer().allow(null).optional(),
+    status: Joi.string().valid('pending', 'in_progress', 'done', 'on_hold', 'cancelled').optional(),
+    job_date: Joi.date().optional(),
+    due_date: Joi.date().allow(null).optional(),
+    notes: Joi.string().allow('', null).optional()
+  })
+};
+
+export const jobOperationSchemas = {
+  create: Joi.object({
+    operation_id: Joi.number().integer().required(),
+    operator_id: Joi.number().integer().allow(null).optional(),
+    machine_id: Joi.number().integer().allow(null).optional(),
+    die_id: Joi.number().integer().allow(null).optional(),
+    operation_date: Joi.date().optional(),
+    quantity_processed: Joi.number().min(0).optional(),
+    rejected_quantity: Joi.number().min(0).optional(),
+    wastage_quantity: Joi.number().min(0).optional(),
+    status: Joi.string().valid('pending', 'in_progress', 'done', 'on_hold').optional(),
+    notes: Joi.string().allow('', null).optional()
+  }),
+
+  update: Joi.object({
+    operator_id: Joi.number().integer().allow(null).optional(),
+    machine_id: Joi.number().integer().allow(null).optional(),
+    die_id: Joi.number().integer().allow(null).optional(),
+    operation_date: Joi.date().optional(),
+    quantity_processed: Joi.number().min(0).optional(),
+    rejected_quantity: Joi.number().min(0).optional(),
+    wastage_quantity: Joi.number().min(0).optional(),
+    status: Joi.string().valid('pending', 'in_progress', 'done', 'on_hold').optional(),
+    notes: Joi.string().allow('', null).optional()
+  })
+};
+
+export const expenseSchemas = {
+  create: Joi.object({
+    category: Joi.string().required(),
+    description: Joi.string().required(),
+    amount: Joi.number().positive().required(),
+    expense_date: Joi.date().required(),
+    payment_method: Joi.string().valid('cash', 'check', 'bank_transfer', 'credit_card', 'other').required()
+  }),
+
+  update: Joi.object({
+    category: Joi.string().optional(),
+    description: Joi.string().optional(),
+    amount: Joi.number().positive().optional(),
+    expense_date: Joi.date().optional(),
+    payment_method: Joi.string().valid('cash', 'check', 'bank_transfer', 'credit_card', 'other').optional(),
+    status: Joi.string().valid('pending', 'approved', 'rejected', 'reimbursed').optional()
+  })
+};
