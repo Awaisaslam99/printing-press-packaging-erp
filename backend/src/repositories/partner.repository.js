@@ -35,11 +35,13 @@ export class PartnerRepository extends BaseRepository {
   }
 
   async getNextPartnerCode() {
+    // No deleted_at filter: partner_code is UNIQUE across all rows, deleted
+    // ones included, so a deleted partner's code must still count toward the
+    // next number or the new INSERT collides with it.
     const query = `
       SELECT MAX(CAST(SUBSTR(partner_code, 5) AS INTEGER)) as max_num
       FROM partners
       WHERE partner_code LIKE 'PTR%'
-        AND deleted_at IS NULL
     `;
     const row = await this.db.prepare(query).get();
     const maxNum = Number(row?.max_num || 0);

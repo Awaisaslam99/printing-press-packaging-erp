@@ -18,6 +18,7 @@ const Reports = () => {
   const reportTypes = useMemo(
     () => [
       { id: 'customer-ledger', name: 'Customer Ledger' },
+      { id: 'vendor-ledger', name: 'Vendor Ledger' },
       { id: 'invoice-summary', name: 'Invoice Summary' },
       { id: 'payments', name: 'Payments Report' },
       { id: 'expenses', name: 'Expenses Report' },
@@ -43,6 +44,9 @@ const Reports = () => {
       switch (selectedReport) {
         case 'customer-ledger':
           response = await reportAPI.getCustomerLedger(startDate, endDate);
+          break;
+        case 'vendor-ledger':
+          response = await reportAPI.getVendorLedger(startDate, endDate);
           break;
         case 'invoice-summary':
           response = await reportAPI.getInvoiceSummary(startDate, endDate);

@@ -38,11 +38,17 @@ export const dieService = makeCrudService('dies', true);
 export const partnerService = makeCrudService('partners');
 export const materialService = makeCrudService('materials');
 
+export const getLowStockMaterials = async () => {
+  const response = await apiClient.get('/materials/low-stock');
+  return response.data;
+};
+
 export default {
   machineService,
   operatorService,
   operationService,
   dieService,
   partnerService,
-  materialService
+  materialService,
+  getLowStockMaterials
 };

@@ -110,16 +110,23 @@ export class BaseRepository {
 
   async update(id, data) {
     try {
+      // No columns to set (e.g. every field the caller sent was stripped by
+      // validation): skip the UPDATE rather than emit "SET , updated_at ="
+      // and fail with a syntax error.
+      if (!data || Object.keys(data).length === 0) {
+        return await this.findById(id);
+      }
+
       const updates = Object.keys(data)
         .map(key => `${key} = ?`)
         .join(', ');
-      
+
       const values = [...Object.values(data), id];
       const query = `UPDATE ${this.tableName} SET ${updates}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`;
-      
+
       const stmt = this.db.prepare(query);
       await stmt.run(...values);
-      
+
       return await this.findById(id);
     } catch (error) {
       logger.error(`Error updating ${this.tableName}:`, error);

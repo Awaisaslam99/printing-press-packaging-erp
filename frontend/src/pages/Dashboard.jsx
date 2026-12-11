@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { TrendingUp, Users, FileText, DollarSign, Building, User, Smartphone, CreditCard, MapPin, CheckCircle, AlertCircle, Clock } from 'lucide-react';
+import { TrendingUp, Users, FileText, DollarSign, Building, User, Smartphone, CreditCard, MapPin, CheckCircle, AlertCircle, Clock, Package, Factory, Briefcase, AlertTriangle } from 'lucide-react';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useAuthStore } from '../store/authStore';
 import { reportAPI, customerAPI } from '../api/services';
+import { getLowStockMaterials } from '../services/productionService';
 
 const Dashboard = () => {
   const user = useAuthStore((state) => state.user);
@@ -18,10 +19,48 @@ const Dashboard = () => {
   const [expenseData, setExpenseData] = useState([]);
   const [recentActivity, setRecentActivity] = useState([]);
 
+  const isManagement = user?.role === 'admin' || user?.role === 'manager';
+  const canSeeFinancials = isManagement || user?.role === 'accountant';
+
+  const [lowStock, setLowStock] = useState([]);
+  const [jobStats, setJobStats] = useState(null);
+  const [machineProduction, setMachineProduction] = useState([]);
+  const [vendorBalances, setVendorBalances] = useState([]);
+  const [wastage, setWastage] = useState(null);
+  const [jobCostingRanked, setJobCostingRanked] = useState({ top: [], bottom: [] });
 
   useEffect(() => {
     fetchDashboardData();
+    fetchExtendedData();
   }, []);
+
+  const fetchExtendedData = async () => {
+    try {
+      if (canSeeFinancials) {
+        const [lowStockRes, vendorLedgerRes] = await Promise.all([
+          getLowStockMaterials(),
+          reportAPI.getVendorLedger()
+        ]);
+        setLowStock(lowStockRes?.data || []);
+        setVendorBalances((vendorLedgerRes?.data?.data || []).filter((v) => v.balance > 0));
+      }
+
+      if (isManagement) {
+        const [jobStatsRes, machineProdRes, wastageRes, jobCostingRes] = await Promise.all([
+          reportAPI.getJobStats(),
+          reportAPI.getMachineProduction(),
+          reportAPI.getWastageReport(),
+          reportAPI.getJobCostingRanked(5)
+        ]);
+        setJobStats(jobStatsRes?.data?.data || null);
+        setMachineProduction(machineProdRes?.data?.data || []);
+        setWastage(wastageRes?.data?.data || null);
+        setJobCostingRanked(jobCostingRes?.data?.data || { top: [], bottom: [] });
+      }
+    } catch (error) {
+      console.error('Error fetching extended dashboard data:', error);
+    }
+  };
 
   const fetchDashboardData = async () => {
     try {
@@ -293,6 +332,153 @@ const Dashboard = () => {
           color="bg-green-600"
         />
       </div>
+
+      {/* Production & Vendor overview (role-gated) */}
+      {(canSeeFinancials || isManagement) && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {isManagement && jobStats && (
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card p-6">
+              <div className="flex items-center gap-2 mb-4">
+                <Briefcase size={18} className="text-slate-500" />
+                <h2 className="font-semibold text-slate-900 dark:text-white">Job Status</h2>
+              </div>
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between"><span className="text-slate-500">Pending</span><span className="font-semibold">{jobStats.pending}</span></div>
+                <div className="flex justify-between"><span className="text-slate-500">In Progress</span><span className="font-semibold">{jobStats.in_progress}</span></div>
+                <div className="flex justify-between"><span className="text-slate-500">Done</span><span className="font-semibold">{jobStats.done}</span></div>
+                <div className="flex justify-between"><span className="text-slate-500">On Hold</span><span className="font-semibold">{jobStats.on_hold}</span></div>
+                <div className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-2 mt-2"><span className="text-slate-700 dark:text-slate-300 font-medium">Total</span><span className="font-bold">{jobStats.total}</span></div>
+              </div>
+            </motion.div>
+          )}
+
+          {canSeeFinancials && (
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card p-6">
+              <div className="flex items-center gap-2 mb-4">
+                <AlertTriangle size={18} className="text-amber-500" />
+                <h2 className="font-semibold text-slate-900 dark:text-white">Low Stock Materials</h2>
+              </div>
+              {lowStock.length === 0 ? (
+                <p className="text-sm text-slate-500 dark:text-slate-400">All materials are above their threshold.</p>
+              ) : (
+                <div className="space-y-2 text-sm max-h-48 overflow-auto">
+                  {lowStock.map((m) => (
+                    <div key={m.id} className="flex justify-between">
+                      <span className="text-slate-700 dark:text-slate-300">{m.name}</span>
+                      <span className="font-semibold text-red-600 dark:text-red-400">{m.current_stock} {m.unit}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </motion.div>
+          )}
+
+          {canSeeFinancials && (
+            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card p-6">
+              <div className="flex items-center gap-2 mb-4">
+                <DollarSign size={18} className="text-slate-500" />
+                <h2 className="font-semibold text-slate-900 dark:text-white">Vendor Balances Owed</h2>
+              </div>
+              {vendorBalances.length === 0 ? (
+                <p className="text-sm text-slate-500 dark:text-slate-400">No outstanding vendor balances.</p>
+              ) : (
+                <div className="space-y-2 text-sm max-h-48 overflow-auto">
+                  {vendorBalances.slice(0, 8).map((v) => (
+                    <div key={v.id} className="flex justify-between">
+                      <span className="text-slate-700 dark:text-slate-300">{v.name}</span>
+                      <span className="font-semibold">{formatPKR(v.balance)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </motion.div>
+          )}
+        </div>
+      )}
+
+      {isManagement && machineProduction.length > 0 && (
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card p-6">
+          <div className="flex items-center gap-2 mb-4">
+            <Factory size={18} className="text-slate-500" />
+            <h2 className="font-semibold text-slate-900 dark:text-white">Machine-wise Production</h2>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+                  <th className="py-2 pr-4">Machine</th>
+                  <th className="py-2 pr-4">Operations</th>
+                  <th className="py-2 pr-4">Processed</th>
+                  <th className="py-2 pr-4">Rejected</th>
+                  <th className="py-2 pr-4">Wastage</th>
+                </tr>
+              </thead>
+              <tbody>
+                {machineProduction.map((m) => (
+                  <tr key={m.machine_id} className="border-b border-slate-100 dark:border-slate-800">
+                    <td className="py-2 pr-4 font-medium text-slate-900 dark:text-white">{m.machine_name}</td>
+                    <td className="py-2 pr-4">{m.operations_count}</td>
+                    <td className="py-2 pr-4">{m.total_processed}</td>
+                    <td className="py-2 pr-4">{m.total_rejected}</td>
+                    <td className="py-2 pr-4">{m.total_wastage}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </motion.div>
+      )}
+
+      {isManagement && wastage && (
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card p-6">
+          <div className="flex items-center gap-2 mb-4">
+            <Package size={18} className="text-slate-500" />
+            <h2 className="font-semibold text-slate-900 dark:text-white">Wastage Report</h2>
+          </div>
+          <div className="grid grid-cols-3 gap-4 text-sm mb-4">
+            <div><p className="text-xs text-slate-500">Total Processed</p><p className="font-bold">{wastage.total_processed}</p></div>
+            <div><p className="text-xs text-slate-500">Total Rejected</p><p className="font-bold text-amber-600">{wastage.total_rejected}</p></div>
+            <div><p className="text-xs text-slate-500">Total Wastage</p><p className="font-bold text-red-600">{wastage.total_wastage}</p></div>
+          </div>
+          {wastage.by_operation.length > 0 && (
+            <div className="space-y-1 text-sm">
+              {wastage.by_operation.map((o, idx) => (
+                <div key={idx} className="flex justify-between">
+                  <span className="text-slate-700 dark:text-slate-300">{o.operation_name}</span>
+                  <span className="text-slate-500">{o.total_wastage} wastage / {o.total_processed} processed</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </motion.div>
+      )}
+
+      {isManagement && (jobCostingRanked.top.length > 0 || jobCostingRanked.bottom.length > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card p-6">
+            <h2 className="font-semibold text-slate-900 dark:text-white mb-4">Most Profitable Jobs</h2>
+            <div className="space-y-2 text-sm">
+              {jobCostingRanked.top.map((j) => (
+                <div key={j.job_id} className="flex justify-between">
+                  <span className="text-slate-700 dark:text-slate-300">{j.job_number} - {j.customer_name}</span>
+                  <span className="font-semibold text-green-600">{formatPKR(j.margin)}</span>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card p-6">
+            <h2 className="font-semibold text-slate-900 dark:text-white mb-4">Least Profitable Jobs</h2>
+            <div className="space-y-2 text-sm">
+              {jobCostingRanked.bottom.map((j) => (
+                <div key={j.job_id} className="flex justify-between">
+                  <span className="text-slate-700 dark:text-slate-300">{j.job_number} - {j.customer_name}</span>
+                  <span className={`font-semibold ${j.margin >= 0 ? 'text-green-600' : 'text-red-600'}`}>{formatPKR(j.margin)}</span>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        </div>
+      )}
 
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

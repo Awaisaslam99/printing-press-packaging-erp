@@ -91,7 +91,23 @@ export const reportAPI = {
   getProfitLoss: (startDate, endDate) =>
     client.get('/reports/profit-loss', { params: { startDate, endDate } }),
   getSummary: (startDate, endDate) =>
-    client.get('/reports/summary', { params: { startDate, endDate } })
+    client.get('/reports/summary', { params: { startDate, endDate } }),
+  getVendorLedger: (startDate, endDate) =>
+    client.get('/reports/vendor-ledger', { params: { startDate, endDate } }),
+  getJobStats: () => client.get('/reports/job-stats'),
+  getMachineProduction: (startDate, endDate) =>
+    client.get('/reports/machine-production', { params: { startDate, endDate } }),
+  getWastageReport: (startDate, endDate) =>
+    client.get('/reports/wastage', { params: { startDate, endDate } }),
+  getJobCostingRanked: (limit = 5) =>
+    client.get('/reports/job-costing-ranked', { params: { limit } })
+};
+
+export const ledgerEntryAPI = {
+  getAll: (customerId, limit = 100, offset = 0) =>
+    client.get('/ledger-entries', { params: { customerId, limit, offset } }),
+  create: (data) => client.post('/ledger-entries', data),
+  delete: (id) => client.delete(`/ledger-entries/${id}`)
 };
 
 export default {

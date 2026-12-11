@@ -10,15 +10,17 @@ const fieldDefault = (field) => (field.type === 'checkbox' ? false : '');
 const buildInitialForm = (fields) =>
   fields.reduce((acc, f) => ({ ...acc, [f.name]: f.default ?? fieldDefault(f) }), {});
 
-const renderField = (field, value, onChange) => {
-  if (field.type === 'select') {
+const renderField = (field, value, onChange, dynamicOptions) => {
+  if (field.type === 'select' || field.type === 'asyncSelect') {
+    const options = field.type === 'asyncSelect' ? (dynamicOptions?.[field.name] || []) : field.options;
     return (
       <select
         value={value ?? ''}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => onChange(e.target.value ? (field.numeric ? Number(e.target.value) : e.target.value) : '')}
         className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
       >
-        {field.options.map((opt) => (
+        {field.placeholder && <option value="">{field.placeholder}</option>}
+        {options.map((opt) => (
           <option key={opt.value} value={opt.value}>{opt.label}</option>
         ))}
       </select>
@@ -49,7 +51,7 @@ const renderField = (field, value, onChange) => {
   }
   return (
     <Input
-      type={field.type === 'number' ? 'number' : 'text'}
+      type={field.type === 'number' || field.type === 'date' ? field.type : 'text'}
       value={value ?? ''}
       onChange={(e) => onChange(e.target.value)}
       placeholder={field.placeholder}
@@ -66,6 +68,19 @@ const EntityManager = ({ title, service, fields, columns }) => {
   const [form, setForm] = useState(buildInitialForm(fields));
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [dynamicOptions, setDynamicOptions] = useState({});
+
+  useEffect(() => {
+    const asyncFields = fields.filter((f) => f.type === 'asyncSelect' && f.optionsLoader);
+    if (asyncFields.length === 0) return;
+    (async () => {
+      const entries = await Promise.all(
+        asyncFields.map(async (f) => [f.name, await f.optionsLoader()])
+      );
+      setDynamicOptions(Object.fromEntries(entries));
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const fetchItems = async () => {
     try {
@@ -212,7 +227,7 @@ const EntityManager = ({ title, service, fields, columns }) => {
                   {f.label}{f.required && <span className="text-red-500"> *</span>}
                 </label>
               )}
-              {renderField(f, form[f.name], (v) => setForm({ ...form, [f.name]: v }))}
+              {renderField(f, form[f.name], (v) => setForm({ ...form, [f.name]: v }), dynamicOptions)}
             </div>
           ))}
           <div className="flex flex-col-reverse gap-2 border-t border-slate-200 pt-4 dark:border-slate-700 sm:flex-row sm:justify-end">

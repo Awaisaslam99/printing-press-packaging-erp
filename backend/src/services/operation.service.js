@@ -21,7 +21,8 @@ export class OperationService {
       name: data.name,
       requires_die: data.requires_die ? 1 : 0,
       sort_order: data.sort_order || 0,
-      is_active: data.is_active === false ? 0 : 1
+      is_active: data.is_active === false ? 0 : 1,
+      cost_rate: Number(data.cost_rate || 0)
     });
 
     logger.info(`Operation created: ${operation.name}`);
@@ -55,6 +56,7 @@ export class OperationService {
     if (data.requires_die !== undefined) updateData.requires_die = data.requires_die ? 1 : 0;
     if (data.sort_order !== undefined) updateData.sort_order = data.sort_order;
     if (data.is_active !== undefined) updateData.is_active = data.is_active ? 1 : 0;
+    if (data.cost_rate !== undefined) updateData.cost_rate = Number(data.cost_rate);
 
     const updated = await this.operationRepository.update(operationId, updateData);
     logger.info(`Operation updated: ${operationId}`);

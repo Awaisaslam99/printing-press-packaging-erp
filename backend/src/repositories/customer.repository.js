@@ -117,11 +117,13 @@ export class CustomerRepository extends BaseRepository {
   // findByEmail method removed - email field no longer exists in customer structure
 
   async getNextCustomerCode() {
+    // No deleted_at filter: customer_code is UNIQUE across all rows, deleted
+    // ones included, so a deleted customer's code must still count toward
+    // the next number or the new INSERT collides with it.
     const query = `
       SELECT MAX(CAST(SUBSTR(customer_code, 5) AS INTEGER)) as max_num
       FROM customers
       WHERE customer_code LIKE 'CUST%'
-        AND deleted_at IS NULL
     `;
     const stmt = this.db.prepare(query);
     const row = await stmt.get();

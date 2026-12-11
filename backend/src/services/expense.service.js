@@ -38,13 +38,14 @@ export class ExpenseService {
           amount: Number(data.amount),
           expense_date: data.expense_date,
           payment_method: data.payment_method,
+          machine_id: data.machine_id || null,
           status: 'pending',
           approved: 0,
           created_by: userId
         });
       } catch (error) {
         logger.error('Error creating expense record:', error);
-        
+
         // If the generated number collided (e.g. after reset), retry once.
         if (String(error?.message || '').includes('UNIQUE') && String(error?.message || '').includes('expenses.expense_number')) {
           try {
@@ -56,6 +57,7 @@ export class ExpenseService {
               amount: Number(data.amount),
               expense_date: data.expense_date,
               payment_method: data.payment_method,
+              machine_id: data.machine_id || null,
               status: 'pending',
               approved: 0,
               created_by: userId
@@ -320,11 +322,13 @@ export class ExpenseService {
       const date = today.getDate().toString().padStart(2, '0');
       const datePrefix = `EXP-${month}-${date}`;
 
+      // No deleted_at filter: expense_number is UNIQUE across all rows,
+      // deleted ones included, so a deleted expense's number must still
+      // count toward the next number or the new INSERT collides with it.
       const stmt = this.expenseRepository.db.prepare(`
         SELECT MAX(CAST(SUBSTR(expense_number, LENGTH(?) + 2) AS INTEGER)) as max_num
         FROM expenses
         WHERE expense_number LIKE ?
-          AND deleted_at IS NULL
       `);
       const row = await stmt.get(datePrefix, `${datePrefix}-%`);
       const maxNum = Number(row?.max_num || 0);
@@ -347,6 +351,7 @@ export class ExpenseService {
       amount: parseFloat(expense.amount || 0),
       expense_date: expense.expense_date,
       payment_method: expense.payment_method,
+      machine_id: expense.machine_id || null,
       status: expense.status || 'pending',
       approved: Boolean(expense.approved),
       approved_by: expense.approved_by,

@@ -141,6 +141,11 @@ td.num {
   background: #fbfdff;
 }
 
+.opening-balance-row {
+  background: #f1f5f9;
+  font-weight: 600;
+}
+
 .summary {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;

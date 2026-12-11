@@ -13,6 +13,8 @@ const getReportTitle = (reportId) => {
   switch (reportId) {
     case 'customer-ledger':
       return 'Customer Ledger Report';
+    case 'vendor-ledger':
+      return 'Vendor Ledger Report';
     case 'invoice-summary':
       return 'Invoice Summary Report';
     case 'payments':

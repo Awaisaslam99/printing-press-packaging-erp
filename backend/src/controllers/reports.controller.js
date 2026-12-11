@@ -175,3 +175,72 @@ export async function getMonthlyReport(req, res) {
     return handleError(error, res);
   }
 }
+
+export async function getVendorLedger(req, res) {
+  try {
+    const { startDate, endDate } = req.query;
+    const data = await getReportsService().getVendorLedger(startDate, endDate);
+    return res.status(200).json({
+      success: true,
+      message: 'Vendor ledger retrieved successfully',
+      data
+    });
+  } catch (error) {
+    return handleError(error, res);
+  }
+}
+
+export async function getJobCosting(req, res) {
+  try {
+    const data = await getReportsService().getJobCosting(parseInt(req.params.jobId, 10));
+    if (!data) {
+      return res.status(404).json({ success: false, message: 'Job not found' });
+    }
+    return res.status(200).json({
+      success: true,
+      message: 'Job costing retrieved successfully',
+      data
+    });
+  } catch (error) {
+    return handleError(error, res);
+  }
+}
+
+export async function getJobStats(req, res) {
+  try {
+    const data = await getReportsService().getJobStats();
+    return res.status(200).json({ success: true, message: 'Job stats retrieved successfully', data });
+  } catch (error) {
+    return handleError(error, res);
+  }
+}
+
+export async function getMachineProduction(req, res) {
+  try {
+    const { startDate, endDate } = req.query;
+    const data = await getReportsService().getMachineProduction(startDate, endDate);
+    return res.status(200).json({ success: true, message: 'Machine production retrieved successfully', data });
+  } catch (error) {
+    return handleError(error, res);
+  }
+}
+
+export async function getWastageReport(req, res) {
+  try {
+    const { startDate, endDate } = req.query;
+    const data = await getReportsService().getWastageReport(startDate, endDate);
+    return res.status(200).json({ success: true, message: 'Wastage report retrieved successfully', data });
+  } catch (error) {
+    return handleError(error, res);
+  }
+}
+
+export async function getJobCostingRanked(req, res) {
+  try {
+    const { limit = 5 } = req.query;
+    const data = await getReportsService().getJobCostingRanked(parseInt(limit, 10));
+    return res.status(200).json({ success: true, message: 'Job costing ranking retrieved successfully', data });
+  } catch (error) {
+    return handleError(error, res);
+  }
+}

@@ -5,6 +5,7 @@ import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
 import Modal from "../components/ui/Modal";
 import expenseService from "../services/expenseService";
+import { machineService } from "../services/productionService";
 
 const Expenses = () => {
   const [searchTerm, setSearchTerm] = useState("");
@@ -33,8 +34,16 @@ const Expenses = () => {
     amount: "",
     date: new Date().toISOString().split("T")[0],
     paymentMethod: "cash",
-    status: "pending"
+    status: "pending",
+    machineId: ""
   });
+  const [machines, setMachines] = useState([]);
+
+  useEffect(() => {
+    machineService.getAll({ limit: 500 })
+      .then((res) => setMachines(res.data || []))
+      .catch(() => setMachines([]));
+  }, []);
 
   const PAGE_SIZE = 50;
   const abortControllerRef = useRef(null);
@@ -444,9 +453,10 @@ const Expenses = () => {
         description: formData.description.trim(),
         amount: parseFloat(formData.amount),
         expense_date: formData.date,
-        payment_method: formData.paymentMethod
+        payment_method: formData.paymentMethod,
+        machine_id: formData.machineId ? parseInt(formData.machineId, 10) : null
       };
-      
+
       // Log payload for debugging
       console.log('Submitting expense payload:', backendData);
       
@@ -464,7 +474,8 @@ const Expenses = () => {
         amount: '',
         date: new Date().toISOString().split('T')[0],
         paymentMethod: 'cash',
-        status: 'pending'
+        status: 'pending',
+        machineId: ''
       });
       // Use debounced fetch to avoid rate limiting
       setTimeout(() => fetchExpensesAndStats(), 100);
@@ -503,9 +514,10 @@ const Expenses = () => {
         description: formData.description.trim(),
         amount: parseFloat(formData.amount),
         expense_date: formData.date,
-        payment_method: formData.paymentMethod
+        payment_method: formData.paymentMethod,
+        machine_id: formData.machineId ? parseInt(formData.machineId, 10) : null
       };
-      
+
       await expenseService.updateExpense(selectedExpense.id, backendData);
       setShowEditModal(false);
       setSelectedExpense(null);
@@ -515,7 +527,8 @@ const Expenses = () => {
         amount: '',
         date: new Date().toISOString().split('T')[0],
         paymentMethod: 'cash',
-        status: 'pending'
+        status: 'pending',
+        machineId: ''
       });
       // Use debounced fetch to avoid rate limiting
       setTimeout(() => fetchExpensesAndStats(), 100);
@@ -558,7 +571,8 @@ const Expenses = () => {
       amount: expense.amount || '',
       date: expense.expense_date || new Date().toISOString().split('T')[0],
       paymentMethod: expense.payment_method || 'cash',
-      status: expense.status || 'pending'
+      status: expense.status || 'pending',
+      machineId: expense.machine_id || ''
     });
     setShowEditModal(true);
   };
@@ -1151,7 +1165,21 @@ const Expenses = () => {
                 />
               </div>
 
-              <div className="hidden md:block" />
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Machine (optional)
+                </label>
+                <select
+                  value={formData.machineId}
+                  onChange={(e) => setFormData({ ...formData, machineId: e.target.value })}
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 px-3 text-sm text-slate-900 shadow-sm transition focus:border-transparent focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                >
+                  <option value="">None</option>
+                  {machines.map((m) => (
+                    <option key={m.id} value={m.id}>{m.name}</option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
 
@@ -1374,7 +1402,21 @@ const Expenses = () => {
                 />
               </div>
 
-              <div className="hidden md:block" />
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Machine (optional)
+                </label>
+                <select
+                  value={formData.machineId}
+                  onChange={(e) => setFormData({ ...formData, machineId: e.target.value })}
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 px-3 text-sm text-slate-900 shadow-sm transition focus:border-transparent focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                >
+                  <option value="">None</option>
+                  {machines.map((m) => (
+                    <option key={m.id} value={m.id}>{m.name}</option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
 

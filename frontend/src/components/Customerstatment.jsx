@@ -60,7 +60,7 @@ const renderInvoiceItemsText = (items) => {
     .join(', ');
 };
 
-const Customerstatment = ({ customer, invoices, payments, dateRange, isOpen, onClose }) => {
+const Customerstatment = ({ customer, invoices, payments, ledgerEntries, dateRange, isOpen, onClose }) => {
   const iframeRef = useRef(null);
   const didPrintRef = useRef(false);
   const [invoiceItemsById, setInvoiceItemsById] = useState({});
@@ -80,6 +80,41 @@ const Customerstatment = ({ customer, invoices, payments, dateRange, isOpen, onC
     return list.filter((p) => isInRange(p?.paymentDate || p?.payment_date, startDate, endDate));
   }, [endDate, payments, startDate]);
 
+  const filteredLedgerEntries = useMemo(() => {
+    const list = Array.isArray(ledgerEntries) ? ledgerEntries : [];
+    if (!startDate && !endDate) return list;
+    return list.filter((e) => isInRange(e?.entry_date, startDate, endDate));
+  }, [endDate, ledgerEntries, startDate]);
+
+  // Opening balance: net of every invoice/payment/manual entry dated BEFORE
+  // the statement's start date, so a date-ranged statement doesn't silently
+  // drop whatever the customer owed coming into the range.
+  const openingBalance = useMemo(() => {
+    if (!startDate) return 0;
+
+    const invoiceList = Array.isArray(invoices) ? invoices : [];
+    const paymentList = Array.isArray(payments) ? payments : [];
+    const entryList = Array.isArray(ledgerEntries) ? ledgerEntries : [];
+
+    const priorInvoiced = invoiceList
+      .filter((inv) => toDateKey(inv?.invoice_date) && toDateKey(inv?.invoice_date) < startDate)
+      .reduce((sum, inv) => sum + Number(inv?.grand_total || inv?.total_amount || 0), 0);
+
+    const priorPaid = paymentList
+      .filter((p) => toDateKey(p?.paymentDate || p?.payment_date) && toDateKey(p?.paymentDate || p?.payment_date) < startDate)
+      .reduce((sum, p) => sum + Number(p?.amount || 0), 0);
+
+    const priorDebits = entryList
+      .filter((e) => e?.entry_type === 'debit' && toDateKey(e?.entry_date) && toDateKey(e?.entry_date) < startDate)
+      .reduce((sum, e) => sum + Number(e?.amount || 0), 0);
+
+    const priorCredits = entryList
+      .filter((e) => e?.entry_type === 'credit' && toDateKey(e?.entry_date) && toDateKey(e?.entry_date) < startDate)
+      .reduce((sum, e) => sum + Number(e?.amount || 0), 0);
+
+    return priorInvoiced - priorPaid + priorDebits - priorCredits;
+  }, [invoices, ledgerEntries, payments, startDate]);
+
   const totals = useMemo(() => {
     const invTotal = filteredInvoices.reduce((sum, inv) => sum + Number(inv?.grand_total || inv?.total_amount || 0), 0);
     const invPaid = filteredInvoices.reduce((sum, inv) => sum + Number(inv?.amount_paid || 0), 0);
@@ -90,6 +125,8 @@ const Customerstatment = ({ customer, invoices, payments, dateRange, isOpen, onC
     }, 0);
 
     const payTotal = filteredPayments.reduce((sum, p) => sum + Number(p?.amount || 0), 0);
+    const ledgerDebitTotal = filteredLedgerEntries.filter((e) => e?.entry_type === 'debit').reduce((sum, e) => sum + Number(e?.amount || 0), 0);
+    const ledgerCreditTotal = filteredLedgerEntries.filter((e) => e?.entry_type === 'credit').reduce((sum, e) => sum + Number(e?.amount || 0), 0);
 
     return {
       invCount: filteredInvoices.length,
@@ -97,9 +134,11 @@ const Customerstatment = ({ customer, invoices, payments, dateRange, isOpen, onC
       invTotal,
       invPaid,
       invDue,
-      payTotal
+      payTotal,
+      ledgerDebitTotal,
+      ledgerCreditTotal
     };
-  }, [filteredInvoices, filteredPayments]);
+  }, [filteredInvoices, filteredLedgerEntries, filteredPayments]);
 
   const customerName = customer?.customer_type === 'business'
     ? customer?.business_name || customer?.name || 'Customer'
@@ -227,13 +266,38 @@ const Customerstatment = ({ customer, invoices, payments, dateRange, isOpen, onC
       });
     }
 
+    for (const e of filteredLedgerEntries) {
+      const key = toDateKey(e?.entry_date);
+      if (!key) continue;
+
+      const isDebit = e?.entry_type === 'debit';
+      transactions.push({
+        type: 'ledger',
+        dateKey: key,
+        time: new Date(e?.entry_date || 0).getTime() || 0,
+        label: e?.description || (isDebit ? 'Manual debit' : 'Manual credit'),
+        debit: isDebit ? Number(e?.amount || 0) : 0,
+        credit: isDebit ? 0 : Number(e?.amount || 0),
+      });
+    }
+
     transactions.sort((a, b) => {
       if (a.time !== b.time) return a.time - b.time;
       if (a.type !== b.type) return a.type === 'invoice' ? -1 : 1;
       return 0;
     });
 
-    let runningBalance = 0;
+    let runningBalance = openingBalance;
+    const openingRow = startDate ? `
+      <tr class="opening-balance-row">
+        <td>${formatDate(startDate)}</td>
+        <td><em>Opening Balance</em></td>
+        <td class="num">-</td>
+        <td class="num">-</td>
+        <td class="num">${formatPKR(openingBalance)}</td>
+      </tr>
+    ` : '';
+
     const txRows = transactions
       .map((t, idx) => {
         runningBalance = runningBalance + Number(t.debit || 0) - Number(t.credit || 0);
@@ -281,7 +345,7 @@ const Customerstatment = ({ customer, invoices, payments, dateRange, isOpen, onC
             <div class="section">
               <div class="section-header">Transactions</div>
               <div class="section-body">
-                ${transactions.length === 0 ? '<div class="empty">No transactions found for this date range</div>' : `
+                ${transactions.length === 0 && !openingRow ? '<div class="empty">No transactions found for this date range</div>' : `
                   <table>
                     <thead>
                       <tr>
@@ -293,6 +357,7 @@ const Customerstatment = ({ customer, invoices, payments, dateRange, isOpen, onC
                       </tr>
                     </thead>
                     <tbody>
+                      ${openingRow}
                       ${txRows}
                     </tbody>
                   </table>
@@ -304,9 +369,11 @@ const Customerstatment = ({ customer, invoices, payments, dateRange, isOpen, onC
               <div class="section-header">Summary</div>
               <div class="section-body">
                 <div class="grid">
+                  ${startDate ? `<div class="kv"><div class="k">Opening Balance</div><div class="v">${formatPKR(openingBalance)}</div></div>` : ''}
                   <div class="kv"><div class="k">Total Invoiced</div><div class="v">${formatPKR(totals.invTotal)}</div></div>
                   <div class="kv"><div class="k">Total Payments</div><div class="v">${formatPKR(totals.payTotal)}</div></div>
-                  <div class="kv"><div class="k">Balance (Invoiced - Payments)</div><div class="v">${formatPKR(totals.invTotal - totals.payTotal)}</div></div>
+                  ${totals.ledgerDebitTotal || totals.ledgerCreditTotal ? `<div class="kv"><div class="k">Manual Adjustments (Dr / Cr)</div><div class="v">${formatPKR(totals.ledgerDebitTotal)} / ${formatPKR(totals.ledgerCreditTotal)}</div></div>` : ''}
+                  <div class="kv"><div class="k">Closing Balance</div><div class="v">${formatPKR(runningBalance)}</div></div>
                 </div>
               </div>
             </div>
@@ -316,7 +383,7 @@ const Customerstatment = ({ customer, invoices, payments, dateRange, isOpen, onC
         </body>
       </html>
     `;
-  }, [customer, customerName, dateText, filteredInvoices, filteredPayments, invoiceItemsById, totals]);
+  }, [customer, customerName, dateText, filteredInvoices, filteredLedgerEntries, filteredPayments, invoiceItemsById, openingBalance, startDate, totals]);
 
   useEffect(() => {
     if (!isOpen) return;

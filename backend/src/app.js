@@ -19,6 +19,11 @@ import dieRoutes from './routes/die.routes.js';
 import partnerRoutes from './routes/partner.routes.js';
 import materialRoutes from './routes/material.routes.js';
 import jobRoutes from './routes/job.routes.js';
+import materialPurchaseRoutes from './routes/material-purchase.routes.js';
+import materialConsumptionRoutes from './routes/material-consumption.routes.js';
+import outsourcedTransactionRoutes from './routes/outsourced-transaction.routes.js';
+import vendorPaymentRoutes from './routes/vendor-payment.routes.js';
+import ledgerEntryRoutes from './routes/ledger-entry.routes.js';
 import { maintenanceGuard } from './middleware/maintenance.js';
 
 const app = express();
@@ -110,6 +115,11 @@ app.use('/api/dies', dieRoutes);
 app.use('/api/partners', partnerRoutes);
 app.use('/api/materials', materialRoutes);
 app.use('/api/jobs', jobRoutes);
+app.use('/api/material-purchases', materialPurchaseRoutes);
+app.use('/api/material-consumption', materialConsumptionRoutes);
+app.use('/api/outsourced-transactions', outsourcedTransactionRoutes);
+app.use('/api/vendor-payments', vendorPaymentRoutes);
+app.use('/api/ledger-entries', ledgerEntryRoutes);
 
 app.use((req, res, next) => {
   if (!req.path.startsWith('/api')) {

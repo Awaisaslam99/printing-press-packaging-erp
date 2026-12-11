@@ -48,7 +48,11 @@ export class ReportsService {
     // "balance" nets out the customer's unapplied advance_balance - without
     // it, a customer who overpaid and is sitting on unapplied credit shows
     // the exact same outstanding balance as one who never paid that extra,
-    // which understates what they've actually paid in.
+    // which understates what they've actually paid in. Manual ledger_debits/
+    // ledger_credits (customer_ledger_entries) fold in the same way: a debit
+    // behaves like an extra invoice (increases what's owed), a credit like an
+    // extra payment (decreases it) - for corrections/write-offs that aren't a
+    // real invoice or payment.
     const query = `
       SELECT
         c.id,
@@ -56,6 +60,18 @@ export class ReportsService {
         COALESCE(SUM(i.total_amount), 0) as total_invoiced,
         COALESCE(SUM(i.amount_paid), 0) as payments_received,
         COALESCE(c.advance_balance, 0) as advance_balance,
+        COALESCE((
+          SELECT SUM(amount) FROM customer_ledger_entries
+          WHERE customer_id = c.id AND entry_type = 'debit' AND deleted_at IS NULL
+            AND (? IS NULL OR DATE(entry_date) >= ?)
+            AND (? IS NULL OR DATE(entry_date) <= ?)
+        ), 0) as ledger_debits,
+        COALESCE((
+          SELECT SUM(amount) FROM customer_ledger_entries
+          WHERE customer_id = c.id AND entry_type = 'credit' AND deleted_at IS NULL
+            AND (? IS NULL OR DATE(entry_date) >= ?)
+            AND (? IS NULL OR DATE(entry_date) <= ?)
+        ), 0) as ledger_credits,
         COALESCE(SUM(i.total_amount - i.amount_paid), 0) - COALESCE(c.advance_balance, 0) as balance
       FROM customers c
       LEFT JOIN invoices i
@@ -70,7 +86,16 @@ export class ReportsService {
     `;
 
     const stmt = this.db.prepare(query);
-    return stmt.all(range.startDate, range.startDate, range.endDate, range.endDate);
+    const rows = await stmt.all(
+      range.startDate, range.startDate, range.endDate, range.endDate,
+      range.startDate, range.startDate, range.endDate, range.endDate,
+      range.startDate, range.startDate, range.endDate, range.endDate
+    );
+
+    return rows.map((r) => ({
+      ...r,
+      balance: Number(r.balance) + Number(r.ledger_debits) - Number(r.ledger_credits)
+    }));
   }
 
   async getInvoiceSummary(startDate, endDate) {
@@ -392,6 +417,250 @@ export class ReportsService {
       total_due: Number(invoicesRow?.total_due || 0),
       total_payments: Number(paymentsRow?.total_payments || 0),
       total_expenses: Number(expensesRow?.total_expenses || 0)
+    };
+  }
+
+  // Mirrors getCustomerLedger: computed, not stored. "balance" nets purchases
+  // (material_purchases) and outsourced processing charges (both debits, what
+  // the partner is owed) against vendor_payments (credit) and opening_balance.
+  // Separate scalar subqueries (not JOINs) because a partner has two
+  // independent one-to-many relations here - a direct JOIN of both would
+  // fan out and double-count.
+  async getVendorLedger(startDate, endDate) {
+    const range = this.resolveDateRange(startDate, endDate);
+
+    const query = `
+      SELECT
+        p.id,
+        p.name,
+        p.partner_type,
+        COALESCE(p.opening_balance, 0) as opening_balance,
+        COALESCE((
+          SELECT SUM(mp.total_amount) FROM material_purchases mp
+          WHERE mp.partner_id = p.id AND mp.deleted_at IS NULL
+            AND (? IS NULL OR DATE(mp.purchase_date) >= ?)
+            AND (? IS NULL OR DATE(mp.purchase_date) <= ?)
+        ), 0) as total_purchases,
+        COALESCE((
+          SELECT SUM(ot.processing_charges) FROM outsourced_transactions ot
+          WHERE ot.partner_id = p.id AND ot.deleted_at IS NULL
+            AND (? IS NULL OR DATE(ot.date_sent) >= ?)
+            AND (? IS NULL OR DATE(ot.date_sent) <= ?)
+        ), 0) as total_outsourced_charges,
+        COALESCE((
+          SELECT SUM(vp.amount) FROM vendor_payments vp
+          WHERE vp.partner_id = p.id AND vp.deleted_at IS NULL
+            AND (? IS NULL OR DATE(vp.payment_date) >= ?)
+            AND (? IS NULL OR DATE(vp.payment_date) <= ?)
+        ), 0) as total_payments
+      FROM partners p
+      WHERE p.deleted_at IS NULL
+      ORDER BY p.name ASC
+    `;
+
+    const params = [
+      range.startDate, range.startDate, range.endDate, range.endDate,
+      range.startDate, range.startDate, range.endDate, range.endDate,
+      range.startDate, range.startDate, range.endDate, range.endDate
+    ];
+
+    const rows = await this.db.prepare(query).all(...params);
+    return rows.map((r) => ({
+      ...r,
+      balance: Number(r.opening_balance) + Number(r.total_purchases) + Number(r.total_outsourced_charges) - Number(r.total_payments)
+    }));
+  }
+
+  // Job-wise costing (BRD Section 8): rolls up material, outsourced and
+  // per-operation cost against the job's linked invoice for a margin figure.
+  // Wastage is not a separate line - it's already inside quantity_used, so
+  // adding it again would double-count.
+  async getJobCosting(jobId) {
+    const job = await this.db.prepare(`
+      SELECT j.*, c.name as customer_name, c.business_name as customer_business_name,
+        i.invoice_number, i.total_amount as invoice_total_amount
+      FROM jobs j
+      LEFT JOIN customers c ON c.id = j.customer_id
+      LEFT JOIN invoices i ON i.id = j.invoice_id
+      WHERE j.id = ? AND j.deleted_at IS NULL
+    `).get(jobId);
+
+    if (!job) {
+      return null;
+    }
+
+    const materialLines = await this.db.prepare(`
+      SELECT
+        m.name as material_name,
+        m.unit,
+        (mc.quantity_used - mc.quantity_returned) as net_quantity,
+        COALESCE(mp.rate, (
+          SELECT rate FROM material_purchases
+          WHERE material_id = mc.material_id AND deleted_at IS NULL
+          ORDER BY purchase_date DESC LIMIT 1
+        ), 0) as rate_used
+      FROM material_consumption mc
+      JOIN materials m ON m.id = mc.material_id
+      LEFT JOIN material_purchases mp ON mp.id = mc.purchase_id
+      WHERE mc.job_id = ? AND mc.deleted_at IS NULL
+    `).all(jobId);
+
+    const materialCost = materialLines.reduce((sum, l) => sum + Number(l.net_quantity) * Number(l.rate_used), 0);
+
+    const outsourcedRow = await this.db.prepare(`
+      SELECT COALESCE(SUM(processing_charges), 0) as total
+      FROM outsourced_transactions
+      WHERE job_id = ? AND deleted_at IS NULL
+    `).get(jobId);
+    const outsourcedCharges = Number(outsourcedRow?.total || 0);
+
+    const operationLines = await this.db.prepare(`
+      SELECT o.name as operation_name, jo.quantity_processed, o.cost_rate
+      FROM job_operations jo
+      JOIN operations o ON o.id = jo.operation_id
+      WHERE jo.job_id = ? AND jo.deleted_at IS NULL
+    `).all(jobId);
+    const operationCost = operationLines.reduce((sum, l) => sum + Number(l.quantity_processed) * Number(l.cost_rate), 0);
+
+    const totalCost = materialCost + outsourcedCharges + operationCost;
+    const salePrice = job.invoice_total_amount != null ? Number(job.invoice_total_amount) : null;
+
+    return {
+      job_id: job.id,
+      job_number: job.job_number,
+      customer_name: job.customer_business_name || job.customer_name,
+      invoice_number: job.invoice_number || null,
+      material_lines: materialLines.map((l) => ({
+        material_name: l.material_name,
+        unit: l.unit,
+        net_quantity: Number(l.net_quantity),
+        rate_used: Number(l.rate_used),
+        cost: Number(l.net_quantity) * Number(l.rate_used)
+      })),
+      material_cost: materialCost,
+      outsourced_charges: outsourcedCharges,
+      operation_lines: operationLines.map((l) => ({
+        operation_name: l.operation_name,
+        quantity_processed: Number(l.quantity_processed),
+        cost_rate: Number(l.cost_rate),
+        cost: Number(l.quantity_processed) * Number(l.cost_rate)
+      })),
+      operation_cost: operationCost,
+      total_cost: totalCost,
+      sale_price: salePrice,
+      margin: salePrice != null ? salePrice - totalCost : null
+    };
+  }
+
+  // Phase E dashboard additions: job/machine production stats, wastage, and
+  // job-wise costing ranked best/worst. Everything here is read-only
+  // aggregation - no new tables, built on top of Phase B/C/D's existing data.
+  async getJobStats() {
+    const rows = await this.db.prepare(`
+      SELECT status, COUNT(*) as count
+      FROM jobs
+      WHERE deleted_at IS NULL
+      GROUP BY status
+    `).all();
+
+    const stats = { pending: 0, in_progress: 0, done: 0, on_hold: 0, cancelled: 0 };
+    for (const r of rows) {
+      if (r.status in stats) stats[r.status] = Number(r.count);
+    }
+    stats.total = rows.reduce((sum, r) => sum + Number(r.count), 0);
+    return stats;
+  }
+
+  async getMachineProduction(startDate, endDate) {
+    const range = this.resolveDateRange(startDate, endDate);
+
+    return this.db.prepare(`
+      SELECT
+        m.id as machine_id,
+        m.name as machine_name,
+        COUNT(jo.id) as operations_count,
+        COALESCE(SUM(jo.quantity_processed), 0) as total_processed,
+        COALESCE(SUM(jo.rejected_quantity), 0) as total_rejected,
+        COALESCE(SUM(jo.wastage_quantity), 0) as total_wastage
+      FROM machines m
+      LEFT JOIN job_operations jo
+        ON jo.machine_id = m.id
+        AND jo.deleted_at IS NULL
+        AND (? IS NULL OR DATE(jo.operation_date) >= ?)
+        AND (? IS NULL OR DATE(jo.operation_date) <= ?)
+      WHERE m.deleted_at IS NULL
+      GROUP BY m.id
+      ORDER BY total_processed DESC
+    `).all(range.startDate, range.startDate, range.endDate, range.endDate);
+  }
+
+  async getWastageReport(startDate, endDate) {
+    const range = this.resolveDateRange(startDate, endDate);
+
+    const byOperation = await this.db.prepare(`
+      SELECT
+        o.name as operation_name,
+        COUNT(jo.id) as entries,
+        COALESCE(SUM(jo.quantity_processed), 0) as total_processed,
+        COALESCE(SUM(jo.wastage_quantity), 0) as total_wastage
+      FROM job_operations jo
+      JOIN operations o ON o.id = jo.operation_id
+      WHERE jo.deleted_at IS NULL
+        AND (? IS NULL OR DATE(jo.operation_date) >= ?)
+        AND (? IS NULL OR DATE(jo.operation_date) <= ?)
+      GROUP BY o.id
+      ORDER BY total_wastage DESC
+    `).all(range.startDate, range.startDate, range.endDate, range.endDate);
+
+    const totalsRow = await this.db.prepare(`
+      SELECT
+        COALESCE(SUM(quantity_processed), 0) as total_processed,
+        COALESCE(SUM(wastage_quantity), 0) as total_wastage,
+        COALESCE(SUM(rejected_quantity), 0) as total_rejected
+      FROM job_operations
+      WHERE deleted_at IS NULL
+        AND (? IS NULL OR DATE(operation_date) >= ?)
+        AND (? IS NULL OR DATE(operation_date) <= ?)
+    `).get(range.startDate, range.startDate, range.endDate, range.endDate);
+
+    return {
+      total_processed: Number(totalsRow?.total_processed || 0),
+      total_wastage: Number(totalsRow?.total_wastage || 0),
+      total_rejected: Number(totalsRow?.total_rejected || 0),
+      by_operation: byOperation.map((r) => ({
+        operation_name: r.operation_name,
+        entries: Number(r.entries),
+        total_processed: Number(r.total_processed),
+        total_wastage: Number(r.total_wastage)
+      }))
+    };
+  }
+
+  // Job-wise costing, ranked - reuses getJobCosting per job rather than
+  // duplicating its cost rollup logic, since BRD only asks for a top/bottom
+  // view (small N), not a report over every job ever created.
+  async getJobCostingRanked(limit = 5) {
+    const jobs = await this.db.prepare(`
+      SELECT j.id
+      FROM jobs j
+      WHERE j.deleted_at IS NULL AND j.invoice_id IS NOT NULL
+      ORDER BY j.id DESC
+      LIMIT 200
+    `).all();
+
+    const costed = [];
+    for (const { id } of jobs) {
+      const costing = await this.getJobCosting(id);
+      if (costing && costing.margin != null) {
+        costed.push(costing);
+      }
+    }
+
+    costed.sort((a, b) => b.margin - a.margin);
+
+    return {
+      top: costed.slice(0, limit),
+      bottom: costed.slice(-limit).reverse()
     };
   }
 }

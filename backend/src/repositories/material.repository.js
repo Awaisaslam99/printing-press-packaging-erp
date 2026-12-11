@@ -33,11 +33,13 @@ export class MaterialRepository extends BaseRepository {
   }
 
   async getNextMaterialCode() {
+    // No deleted_at filter: material_code is UNIQUE across all rows, deleted
+    // ones included, so a deleted material's code must still count toward
+    // the next number or the new INSERT collides with it.
     const query = `
       SELECT MAX(CAST(SUBSTR(material_code, 5) AS INTEGER)) as max_num
       FROM materials
       WHERE material_code LIKE 'MAT%'
-        AND deleted_at IS NULL
     `;
     const row = await this.db.prepare(query).get();
     const maxNum = Number(row?.max_num || 0);

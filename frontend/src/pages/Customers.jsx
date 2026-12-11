@@ -12,6 +12,7 @@ import { paymentService } from '../services/paymentService';
 import addDetailsHeaderImage from '../images/add_details_header.jpg';
 import boxHeaderImage from '../images/box_header.jpg';
 import Customerstatment from '../components/Customerstatment';
+import { ledgerEntryAPI } from '../api/services';
 
 const Customers = () => {
   const navigate = useNavigate();
@@ -34,6 +35,16 @@ const Customers = () => {
   const [statementError, setStatementError] = useState('');
   const [statementInvoices, setStatementInvoices] = useState([]);
   const [statementPayments, setStatementPayments] = useState([]);
+  const [statementLedgerEntries, setStatementLedgerEntries] = useState([]);
+  const [showLedgerAdjustmentModal, setShowLedgerAdjustmentModal] = useState(false);
+  const [ledgerAdjustmentData, setLedgerAdjustmentData] = useState({
+    entry_type: 'debit',
+    amount: '',
+    description: '',
+    entry_date: new Date().toISOString().split('T')[0]
+  });
+  const [ledgerAdjustmentError, setLedgerAdjustmentError] = useState('');
+  const [ledgerAdjustmentSaving, setLedgerAdjustmentSaving] = useState(false);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [detailsError, setDetailsError] = useState('');
   const [customerInvoices, setCustomerInvoices] = useState([]);
@@ -249,8 +260,54 @@ const Customers = () => {
     setStatementError('');
     setStatementInvoices([]);
     setStatementPayments([]);
+    setStatementLedgerEntries([]);
     setStatementDateRange({ startDate: '', endDate: '' });
     setShowStatementModal(true);
+  };
+
+  const openLedgerAdjustmentModal = (customer) => {
+    setSelectedCustomer(customer);
+    setLedgerAdjustmentError('');
+    setLedgerAdjustmentData({
+      entry_type: 'debit',
+      amount: '',
+      description: '',
+      entry_date: new Date().toISOString().split('T')[0]
+    });
+    setShowLedgerAdjustmentModal(true);
+  };
+
+  const handleSaveLedgerAdjustment = async () => {
+    try {
+      if (!selectedCustomer?.id) return;
+
+      if (!ledgerAdjustmentData.amount || parseFloat(ledgerAdjustmentData.amount) <= 0) {
+        setLedgerAdjustmentError('Please enter a valid amount greater than 0');
+        return;
+      }
+      if (!ledgerAdjustmentData.description?.trim()) {
+        setLedgerAdjustmentError('Description is required');
+        return;
+      }
+
+      setLedgerAdjustmentSaving(true);
+      setLedgerAdjustmentError('');
+
+      await ledgerEntryAPI.create({
+        customer_id: selectedCustomer.id,
+        entry_type: ledgerAdjustmentData.entry_type,
+        amount: parseFloat(ledgerAdjustmentData.amount),
+        description: ledgerAdjustmentData.description.trim(),
+        entry_date: ledgerAdjustmentData.entry_date
+      });
+
+      setShowLedgerAdjustmentModal(false);
+      fetchCustomers();
+    } catch (error) {
+      setLedgerAdjustmentError(error?.response?.data?.message || error.message || 'Failed to save ledger adjustment');
+    } finally {
+      setLedgerAdjustmentSaving(false);
+    }
   };
 
   const applyStatementPreset = (preset) => {
@@ -288,13 +345,15 @@ const Customers = () => {
       setStatementLoading(true);
       setStatementError('');
 
-      const [invoicesRes, paymentsRes] = await Promise.all([
+      const [invoicesRes, paymentsRes, ledgerEntriesRes] = await Promise.all([
         invoiceService.getByCustomer(selectedCustomer.id, { limit: 1000, offset: 0 }),
-        paymentService.getByCustomer(selectedCustomer.id, { limit: 1000, offset: 0 })
+        paymentService.getByCustomer(selectedCustomer.id, { limit: 1000, offset: 0 }),
+        ledgerEntryAPI.getAll(selectedCustomer.id, 1000, 0)
       ]);
 
       setStatementInvoices(invoicesRes.data || []);
       setStatementPayments(paymentsRes.data || []);
+      setStatementLedgerEntries(ledgerEntriesRes?.data?.data || []);
       setShowStatementModal(false);
       setShowStatementPreview(true);
     } catch (error) {
@@ -518,6 +577,9 @@ const Customers = () => {
                           <DropdownItem onClick={() => openCustomerStatement(customer)}>
                             Customer Statement
                           </DropdownItem>
+                          <DropdownItem onClick={() => openLedgerAdjustmentModal(customer)}>
+                            Ledger Adjustment
+                          </DropdownItem>
                           <DropdownItem onClick={() => handleEditCustomer(customer)}>
                             Edit Customer
                           </DropdownItem>
@@ -678,12 +740,93 @@ const Customers = () => {
         customer={selectedCustomer}
         invoices={statementInvoices}
         payments={statementPayments}
+        ledgerEntries={statementLedgerEntries}
         dateRange={statementDateRange}
         isOpen={showStatementPreview}
         onClose={() => {
           setShowStatementPreview(false);
         }}
       />
+
+      {/* Ledger Adjustment Modal */}
+      <Modal
+        isOpen={showLedgerAdjustmentModal}
+        onClose={() => setShowLedgerAdjustmentModal(false)}
+        title={`Ledger Adjustment - ${selectedCustomer?.name || ''}`}
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            A manual debit (customer owes more) or credit (customer owes less) applied against the computed ledger - for corrections or write-offs, not a real invoice or payment.
+          </p>
+
+          {ledgerAdjustmentError && (
+            <div className="flex items-center gap-2 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 text-sm">
+              <AlertCircle size={16} />
+              {ledgerAdjustmentError}
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Type</label>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className={`flex-1 py-2 rounded-lg text-sm font-medium border ${ledgerAdjustmentData.entry_type === 'debit' ? 'bg-red-600 text-white border-red-600' : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'}`}
+                onClick={() => setLedgerAdjustmentData({ ...ledgerAdjustmentData, entry_type: 'debit' })}
+              >
+                Debit (owes more)
+              </button>
+              <button
+                type="button"
+                className={`flex-1 py-2 rounded-lg text-sm font-medium border ${ledgerAdjustmentData.entry_type === 'credit' ? 'bg-green-600 text-white border-green-600' : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'}`}
+                onClick={() => setLedgerAdjustmentData({ ...ledgerAdjustmentData, entry_type: 'credit' })}
+              >
+                Credit (owes less)
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Amount (PKR)</label>
+            <Input
+              type="number"
+              value={ledgerAdjustmentData.amount}
+              onChange={(e) => setLedgerAdjustmentData({ ...ledgerAdjustmentData, amount: e.target.value })}
+              placeholder="0.00"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Date</label>
+            <Input
+              type="date"
+              value={ledgerAdjustmentData.entry_date}
+              onChange={(e) => setLedgerAdjustmentData({ ...ledgerAdjustmentData, entry_date: e.target.value })}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Description</label>
+            <textarea
+              value={ledgerAdjustmentData.description}
+              onChange={(e) => setLedgerAdjustmentData({ ...ledgerAdjustmentData, description: e.target.value })}
+              placeholder="Reason for this adjustment"
+              rows={3}
+              className="w-full resize-none rounded-xl border border-slate-200 bg-white py-2.5 px-3 text-sm text-slate-900 shadow-sm transition focus:border-transparent focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            />
+          </div>
+
+          <div className="flex flex-col-reverse gap-2 border-t border-slate-200 pt-4 dark:border-slate-700 sm:flex-row sm:justify-end">
+            <Button variant="secondary" onClick={() => setShowLedgerAdjustmentModal(false)} className="w-full sm:w-auto">
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={handleSaveLedgerAdjustment} disabled={ledgerAdjustmentSaving} className="w-full sm:w-auto">
+              {ledgerAdjustmentSaving ? 'Saving...' : 'Save Adjustment'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       {/* Add Customer Modal */}
       <Modal

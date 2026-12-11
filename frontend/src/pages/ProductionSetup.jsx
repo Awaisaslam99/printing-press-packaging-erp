@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Cog, Users, ListChecks, Scissors, Briefcase, Package } from 'lucide-react';
+import { Cog, Users, ListChecks, Scissors, Briefcase, Package, ShoppingCart, Wallet, BookOpen } from 'lucide-react';
 import EntityManager from '../components/EntityManager';
+import VendorLedgerView from '../components/VendorLedgerView';
 import {
   machineService,
   operatorService,
@@ -10,6 +11,17 @@ import {
   partnerService,
   materialService
 } from '../services/productionService';
+import { materialPurchaseService, vendorPaymentService } from '../services/inventoryService';
+
+const loadPartnerOptions = async () => {
+  const res = await partnerService.getAll({ limit: 500 });
+  return (res.data || []).map((p) => ({ value: p.id, label: p.name }));
+};
+
+const loadMaterialOptions = async () => {
+  const res = await materialService.getAll({ limit: 500 });
+  return (res.data || []).map((m) => ({ value: m.id, label: `${m.name} (${m.material_code})` }));
+};
 
 const STATUS_OPTIONS = [
   { value: 'active', label: 'Active' },
@@ -60,11 +72,13 @@ const TABS = [
       { key: 'name', label: 'Name' },
       { key: 'sort_order', label: 'Order' },
       { key: 'requires_die', label: 'Requires Die', render: (i) => (i.requires_die ? 'Yes' : 'No') },
+      { key: 'cost_rate', label: 'Cost Rate' },
       { key: 'is_active', label: 'Active', render: (i) => (i.is_active ? 'Yes' : 'No') }
     ],
     fields: [
       { name: 'name', label: 'Name', type: 'text', required: true },
       { name: 'sort_order', label: 'Sort Order', type: 'number', default: 0 },
+      { name: 'cost_rate', label: 'Cost Rate (PKR per unit processed)', type: 'number', default: 0 },
       { name: 'requires_die', label: 'Requires a die', type: 'checkbox' },
       { name: 'is_active', label: 'Active', type: 'checkbox', default: true }
     ]
@@ -145,6 +159,68 @@ const TABS = [
       { name: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS, default: 'active' },
       { name: 'notes', label: 'Notes', type: 'textarea' }
     ]
+  },
+  {
+    key: 'material-purchases',
+    label: 'Material Purchases',
+    icon: ShoppingCart,
+    service: materialPurchaseService,
+    columns: [
+      { key: 'purchase_number', label: 'Purchase #' },
+      { key: 'partner_name', label: 'Vendor' },
+      { key: 'material_name', label: 'Material' },
+      { key: 'quantity', label: 'Qty' },
+      { key: 'rate', label: 'Rate' },
+      { key: 'remaining_quantity', label: 'Remaining' },
+      { key: 'purchase_date', label: 'Date', render: (i) => new Date(i.purchase_date).toLocaleDateString() }
+    ],
+    fields: [
+      { name: 'partner_id', label: 'Vendor', type: 'asyncSelect', required: true, numeric: true, placeholder: 'Select vendor', optionsLoader: loadPartnerOptions },
+      { name: 'material_id', label: 'Material', type: 'asyncSelect', required: true, numeric: true, placeholder: 'Select material', optionsLoader: loadMaterialOptions },
+      { name: 'quantity', label: 'Quantity', type: 'number', required: true },
+      { name: 'rate', label: 'Rate (per unit)', type: 'number', default: 0 },
+      { name: 'purchase_date', label: 'Purchase Date', type: 'date', default: new Date().toISOString().split('T')[0] },
+      { name: 'gsm', label: 'GSM (optional)', type: 'text' },
+      { name: 'size', label: 'Size (optional)', type: 'text' },
+      { name: 'notes', label: 'Notes', type: 'textarea' }
+    ]
+  },
+  {
+    key: 'vendor-payments',
+    label: 'Vendor Payments',
+    icon: Wallet,
+    service: vendorPaymentService,
+    columns: [
+      { key: 'payment_number', label: 'Payment #' },
+      { key: 'partner_name', label: 'Vendor' },
+      { key: 'amount', label: 'Amount' },
+      { key: 'payment_method', label: 'Method' },
+      { key: 'payment_date', label: 'Date', render: (i) => new Date(i.payment_date).toLocaleDateString() }
+    ],
+    fields: [
+      { name: 'partner_id', label: 'Vendor', type: 'asyncSelect', required: true, numeric: true, placeholder: 'Select vendor', optionsLoader: loadPartnerOptions },
+      { name: 'amount', label: 'Amount', type: 'number', required: true },
+      { name: 'payment_date', label: 'Payment Date', type: 'date', default: new Date().toISOString().split('T')[0] },
+      {
+        name: 'payment_method', label: 'Method', type: 'select', default: 'cash',
+        options: [
+          { value: 'cash', label: 'Cash' },
+          { value: 'bank_transfer', label: 'Bank Transfer' },
+          { value: 'check', label: 'Check' },
+          { value: 'credit_card', label: 'Credit Card' },
+          { value: 'online', label: 'Online' },
+          { value: 'other', label: 'Other' }
+        ]
+      },
+      { name: 'reference_number', label: 'Reference # (optional)', type: 'text' },
+      { name: 'notes', label: 'Notes', type: 'textarea' }
+    ]
+  },
+  {
+    key: 'vendor-ledger',
+    label: 'Vendor Ledger',
+    icon: BookOpen,
+    custom: true
   }
 ];
 
@@ -182,13 +258,17 @@ const ProductionSetup = () => {
         })}
       </div>
 
-      <EntityManager
-        key={active.key}
-        title={active.label}
-        service={active.service}
-        fields={active.fields}
-        columns={active.columns}
-      />
+      {active.custom ? (
+        <VendorLedgerView key={active.key} />
+      ) : (
+        <EntityManager
+          key={active.key}
+          title={active.label}
+          service={active.service}
+          fields={active.fields}
+          columns={active.columns}
+        />
+      )}
     </div>
   );
 };
