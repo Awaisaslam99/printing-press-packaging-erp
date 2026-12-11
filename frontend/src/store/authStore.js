@@ -17,7 +17,30 @@ export const useAuthStore = create(
             body: JSON.stringify({ email, password })
           });
 
-          if (!response.ok) throw new Error('Login failed');
+          // Surface the server's actual reason (invalid credentials, rate
+          // limited, validation error, etc.) instead of a generic "Login
+          // failed" for every failure - the rate-limit response in
+          // particular comes back as plain text, not JSON, so this can't
+          // just assume response.json() will parse.
+          if (!response.ok) {
+            const raw = await response.text();
+            let message = raw;
+            try {
+              const parsed = JSON.parse(raw);
+              message = parsed?.message || raw;
+            } catch {
+              // Not JSON (e.g. the rate limiter's plain-text body) - use raw text as-is.
+            }
+
+            if (response.status === 429) {
+              const retryAfter = response.headers.get('Retry-After');
+              message = retryAfter
+                ? `Too many login attempts. Please try again in ${retryAfter} seconds.`
+                : 'Too many login attempts. Please wait a bit and try again.';
+            }
+
+            throw new Error(message || 'Login failed');
+          }
 
           const data = await response.json();
           set({

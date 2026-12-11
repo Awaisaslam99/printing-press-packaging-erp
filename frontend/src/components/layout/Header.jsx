@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Moon, Sun, User, ChevronDown, LogOut, Wifi } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
-import logoImage from '../../images/Logo Image.png';
 
 const Header = ({ isDark, setIsDark }) => {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -46,17 +45,11 @@ const Header = ({ isDark, setIsDark }) => {
   return (
     <header className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700">
       <div className="h-16 pl-20 pr-6 lg:px-6 flex items-center justify-between">
-        {/* Left side - Logo */}
-        <div className="flex items-center gap-3">
-          <img 
-            src={logoImage} 
-            alt="Zain Khusnood Printers" 
-            className="w-[100px] h-auto"
-          />
-          <div className="hidden sm:block">
-            <h1 className="text-lg font-bold" style={{ color: 'rgb(0, 123, 128)' }}>Zain Khusnood</h1>
-            <p className="text-xs" style={{ color: 'rgb(0, 123, 128)' }}>Printers</p>
-          </div>
+        {/* Left side - Brand name */}
+        <div className="flex items-center">
+          <h1 className="text-lg font-bold whitespace-nowrap" style={{ color: 'rgb(0, 123, 128)' }}>
+            Zain Khusnood Printers
+          </h1>
         </div>
 
         {/* Right side - Theme toggle and profile */}
@@ -108,10 +101,11 @@ const Header = ({ isDark, setIsDark }) => {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -10 }}
                   transition={{ duration: 0.2 }}
-                  className="absolute right-0 mt-2 w-48 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 shadow-lg"
+                  className="absolute right-0 mt-2 w-64 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 shadow-lg overflow-hidden"
                 >
                   <div className="p-4 border-b border-slate-200 dark:border-slate-700">
-                    <p className="text-sm font-medium text-slate-900 dark:text-white">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Signed in as</p>
+                    <p className="text-sm font-medium text-slate-900 dark:text-white break-all">
                       {user?.email}
                     </p>
                   </div>

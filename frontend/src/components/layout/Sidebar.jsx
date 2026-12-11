@@ -19,7 +19,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
   }, []);
 
   const menuItems = [
-    { path: '/', label: 'Dashboard', icon: BarChart3 },
+    { path: '/dashboard', label: 'Dashboard', icon: BarChart3 },
     { path: '/customers', label: 'Customers', icon: Users },
     { path: '/jobs', label: 'Jobs', icon: Factory },
     { path: '/production-setup', label: 'Production Setup', icon: Wrench },
@@ -31,7 +31,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
   ];
 
   const isActive = (path) =>
-    location.pathname === path || (path !== '/' && location.pathname.startsWith(`${path}/`));
+    location.pathname === path || location.pathname.startsWith(`${path}/`);
 
   return (
     <>
@@ -43,49 +43,52 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         {isOpen ? <X size={24} /> : <Menu size={24} />}
       </button>
 
-      {/* Sidebar */}
+      {/* Sidebar - a dark, branded panel so it reads as distinct from the
+          light content area, with a solid highlight on the active page
+          (not just a thin accent) so it's obvious at a glance which page
+          is open. */}
       <motion.aside
-        initial={{ x: -256 }}
-        animate={{ x: isOpen || isDesktop ? 0 : -256 }}
+        initial={{ x: -224 }}
+        animate={{ x: isOpen || isDesktop ? 0 : -224 }}
         transition={{ duration: 0.3 }}
-        className="fixed left-0 top-0 h-screen w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-700 z-40 lg:static lg:translate-x-0 overflow-y-auto"
+        className="fixed left-0 top-0 h-screen w-56 bg-teal-950 border-r border-teal-900 z-40 lg:static lg:translate-x-0 flex flex-col"
       >
-        <div className="p-6">
-          <div className="flex flex-col items-center mb-8">
-            <img 
-              src={logoImage} 
-              alt="Zain Khusnood Printers" 
-              className="w-[150px] h-auto mb-3"
-            />
-            <div className="text-center">
-              <h1 className="font-bold text-lg" style={{ color: 'rgb(0, 123, 128)' }}>Zain Khusnood</h1>
-              <p className="text-xs" style={{ color: 'rgb(0, 123, 128)' }}>Printers</p>
-            </div>
-          </div>
-
-          <nav className="space-y-2">
-            {menuItems.map((item) => {
-              const Icon = item.icon;
-              const active = isActive(item.path);
-
-              return (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  onClick={() => setIsOpen(false)}
-                  className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors duration-200 ${
-                    active
-                      ? 'bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300'
-                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  <Icon size={20} />
-                  <span className="font-medium">{item.label}</span>
-                </Link>
-              );
-            })}
-          </nav>
+        {/* Logo - fixed at the top, outside the scrollable nav area */}
+        <div className="shrink-0 flex justify-center py-6 border-b border-teal-800/60">
+          <img
+            src={logoImage}
+            alt="Zain Khusnood Printers"
+            className="w-[130px] h-auto"
+          />
         </div>
+
+        <nav className="sidebar-scroll flex-1 overflow-y-auto py-4 space-y-1">
+          {menuItems.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(item.path);
+
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                onClick={() => setIsOpen(false)}
+                className={`group relative flex items-center gap-3 px-6 py-2.5 text-sm transition-all duration-200 ${
+                  active
+                    ? 'bg-white text-teal-900 font-semibold'
+                    : 'text-teal-100 hover:bg-teal-900/60 hover:text-white'
+                }`}
+              >
+                <Icon
+                  size={18}
+                  className={`shrink-0 transition-transform duration-200 ${
+                    active ? 'text-teal-700' : 'group-hover:scale-110'
+                  }`}
+                />
+                <span className="font-medium">{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
       </motion.aside>
 
       {/* Mobile overlay */}

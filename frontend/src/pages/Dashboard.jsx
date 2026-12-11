@@ -264,10 +264,11 @@ const Dashboard = () => {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
-      className="card p-6"
+      whileHover={{ y: -2 }}
+      className="card p-6 transition-shadow duration-200 hover:shadow-md"
     >
-      <div className="flex items-center justify-between gap-3 mb-3">
-        <p className="text-sm font-medium text-slate-600 dark:text-slate-400 truncate">{label}</p>
+      <div className="flex items-start justify-between gap-3 mb-3">
+        <p className="text-sm font-medium text-slate-600 dark:text-slate-400 leading-snug">{label}</p>
         <div className={`p-2.5 rounded-lg shrink-0 ${color}`}>
           <Icon size={20} className="text-white" />
         </div>
