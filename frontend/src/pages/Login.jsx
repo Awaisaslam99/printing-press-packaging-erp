@@ -1,10 +1,10 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import Button from '../components/ui/Button';
-import headerImage from '../images/Header1.jpg';
+import loginLogo from '../images/LOGIN .png';
 
 const Login = () => {
   const navigate = useNavigate();
@@ -14,43 +14,7 @@ const Login = () => {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [showDemoCredentials, setShowDemoCredentials] = useState(false);
-  const [headerHeight, setHeaderHeight] = useState('auto');
-  const headerRef = useRef(null);
-
-  // JavaScript function to adjust header image with browser window size
-  useEffect(() => {
-    const adjustHeaderHeight = () => {
-      if (headerRef.current && headerRef.current.complete) {
-        const img = headerRef.current;
-        const windowWidth = window.innerWidth;
-        const imageAspectRatio = img.naturalWidth / img.naturalHeight;
-        const calculatedHeight = windowWidth / imageAspectRatio;
-        const minHeight = Math.min(calculatedHeight, window.innerHeight * 0.45);
-        const maxHeight = Math.max(calculatedHeight, 160);
-        setHeaderHeight(`${Math.min(maxHeight, Math.max(minHeight, calculatedHeight))}px`);
-      }
-    };
-
-    const handleImageLoad = () => adjustHeaderHeight();
-    const handleResize = () => adjustHeaderHeight();
-
-    window.addEventListener('resize', handleResize);
-    if (headerRef.current) {
-      if (headerRef.current.complete) {
-        adjustHeaderHeight();
-      } else {
-        headerRef.current.addEventListener('load', handleImageLoad);
-      }
-    }
-
-    return () => {
-      window.removeEventListener('resize', handleResize);
-      if (headerRef.current) {
-        headerRef.current.removeEventListener('load', handleImageLoad);
-      }
-    };
-  }, []);
+  const isDark = localStorage.getItem('darkMode') === 'true';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -68,22 +32,20 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      {/* Branded banner */}
+    <div className="min-h-screen flex flex-col md:flex-row">
+      {/* Left half: logo */}
       <div
-        ref={headerRef}
-        className="w-full relative overflow-hidden shrink-0"
-        style={{ height: headerHeight }}
+        className={`w-full md:w-1/2 min-h-[280px] md:min-h-screen flex items-center justify-center p-10 ${
+          isDark
+            ? 'bg-gradient-to-br from-slate-950 via-slate-900 to-teal-950'
+            : 'bg-slate-50'
+        }`}
       >
-        <img
-          src={headerImage}
-          alt="Header Background"
-          className="w-full h-full object-cover"
-        />
+        <img src={loginLogo} alt="Zain Khusnood Printers" className="max-w-full w-full h-auto drop-shadow-2xl" />
       </div>
 
-      {/* Sign-in card */}
-      <div className="flex-1 flex items-center justify-center px-4 py-10">
+      {/* Right half: sign-in */}
+      <div className="w-full md:w-1/2 flex-1 flex flex-col items-center justify-center bg-slate-50 px-4 py-10">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -190,38 +152,12 @@ const Login = () => {
               )}
             </Button>
           </form>
-
-          {/* Demo credentials toggle */}
-          <div className="text-center mt-6">
-            <button
-              type="button"
-              onClick={() => setShowDemoCredentials(!showDemoCredentials)}
-              className="text-xs font-medium text-primary-600 hover:text-primary-700 transition-colors"
-            >
-              {showDemoCredentials ? 'Hide' : 'Show'} Demo Credentials
-            </button>
-
-            {showDemoCredentials && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                className="mt-3 p-3 bg-slate-50 border border-slate-200 rounded-xl text-left"
-              >
-                <p className="text-xs text-slate-700 mb-1 font-medium">Demo Credentials:</p>
-                <div className="space-y-1">
-                  <p className="text-xs text-slate-500">Email: admin@printingpress.com</p>
-                  <p className="text-xs text-slate-500">Password: Admin@123</p>
-                </div>
-              </motion.div>
-            )}
-          </div>
         </motion.div>
-      </div>
 
-      <p className="text-center text-xs text-slate-400 pb-6">
-        Zain Khusnood Printers &copy; {new Date().getFullYear()}
-      </p>
+        <p className="text-center text-xs text-slate-400 mt-6">
+          Zain Khusnood Printers &copy; {new Date().getFullYear()}
+        </p>
+      </div>
     </div>
   );
 };
