@@ -124,8 +124,8 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         className="sidebar-panel fixed left-0 top-0 h-screen w-56 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 z-40 lg:static lg:translate-x-0 flex flex-col shadow-[5px_0_25px_rgba(0,45,42,0.06)]"
       >
         {/* Logo */}
-        <div className="shrink-0 flex justify-center items-center py-3 px-4 border-b border-slate-200 dark:border-slate-800 overflow-hidden">
-          <div className="w-[100px] h-[100px] overflow-hidden flex items-center justify-center">
+        <div className="shrink-0 flex justify-center items-center pt-6 pb-3 px-4 border-b border-slate-200 dark:border-slate-800 overflow-hidden">
+          <div className="w-[130px] h-[130px] overflow-hidden flex items-center justify-center">
             <img
               src={logoImage}
               alt="Zain Khusnood Printers"
@@ -135,7 +135,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         </div>
 
         {/* Menu Heading */}
-        <div className="px-5 pt-6 pb-3">
+        <div className="px-5 pt-3 pb-1">
           <p className="text-[10px] uppercase tracking-[0.2em] font-bold text-slate-400 dark:text-slate-500">
             Main Menu
           </p>
