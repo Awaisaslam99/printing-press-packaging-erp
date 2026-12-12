@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Moon, Sun, User, ChevronDown, LogOut, Wifi } from 'lucide-react';
@@ -31,9 +32,11 @@ const Header = ({ isDark, setIsDark }) => {
       setHotspotLoading(true);
       const res = await fetch('/api/system/mobile-link');
       const json = await res.json().catch(() => null);
+
       if (!res.ok || !json?.success) {
         throw new Error(json?.message || 'Failed to generate mobile link');
       }
+
       setHotspotUrls(Array.isArray(json?.data?.urls) ? json.data.urls : []);
     } catch (e) {
       setHotspotError(e?.message || 'Failed to generate mobile link');
@@ -43,69 +46,91 @@ const Header = ({ isDark, setIsDark }) => {
   };
 
   return (
-    <header className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700">
-      <div className="h-16 pl-20 pr-6 lg:px-6 flex items-center justify-between">
-        {/* Left side - Brand name */}
-        <div className="flex items-center">
-          <h1 className="text-lg font-bold whitespace-nowrap" style={{ color: 'rgb(0, 123, 128)' }}>
+    <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#172B3A]/95 backdrop-blur-xl border-b border-[#DCE8EC] dark:border-[#304957] shadow-sm transition-colors duration-300">
+      <div className="h-16 pl-20 pr-4 sm:pr-6 lg:px-6 flex items-center justify-between">
+        <div className="flex items-center min-w-0">
+          <h1 className="text-base sm:text-lg font-bold tracking-tight whitespace-nowrap text-[#008B8B] dark:text-[#5DD6CA]">
             Zain Khusnood Printers
           </h1>
         </div>
 
-        {/* Right side - Theme toggle and profile */}
-        <div className="flex items-center gap-4">
-          {/* Theme toggle */}
+        <div className="flex items-center gap-2 sm:gap-4">
           <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+            type="button"
+            whileHover={{ scale: 1.08, rotate: 8 }}
+            whileTap={{ scale: 0.92 }}
             onClick={() => setIsDark(!isDark)}
-            className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors duration-200"
+            className="relative p-2.5 rounded-xl border border-transparent hover:border-[#D6E7E8] dark:hover:border-[#365564] bg-transparent hover:bg-[#EAF5F4] dark:bg-[#203846] dark:text-[#D9EEEE] text-[#31556A] transition-all duration-200"
+            aria-label="Toggle theme"
           >
-            {isDark ? (
-              <Sun size={20} className="text-amber-500" />
-            ) : (
-              <Moon size={20} className="text-slate-600" />
-            )}
+            <AnimatePresence mode="wait" initial={false}>
+              {isDark ? (
+                <motion.span
+                  key="sun"
+                  initial={{ opacity: 0, rotate: -45, scale: 0.7 }}
+                  animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                  exit={{ opacity: 0, rotate: 45, scale: 0.7 }}
+                  transition={{ duration: 0.18 }}
+                  className="block"
+                >
+                  <Sun size={20} className="text-amber-400" />
+                </motion.span>
+              ) : (
+                <motion.span
+                  key="moon"
+                  initial={{ opacity: 0, rotate: 45, scale: 0.7 }}
+                  animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                  exit={{ opacity: 0, rotate: -45, scale: 0.7 }}
+                  transition={{ duration: 0.18 }}
+                  className="block"
+                >
+                  <Moon size={20} />
+                </motion.span>
+              )}
+            </AnimatePresence>
           </motion.button>
 
-          {/* Profile menu */}
           <div className="relative">
             <motion.button
-              whileHover={{ scale: 1.02 }}
+              type="button"
+              whileHover={{ y: -1 }}
               whileTap={{ scale: 0.98 }}
               onClick={() => setIsProfileOpen(!isProfileOpen)}
-              className="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors duration-200"
+              className="flex items-center gap-2 sm:gap-3 px-2 sm:px-3 py-2 rounded-xl border border-transparent hover:border-[#DCE8EC] dark:hover:border-[#365564] hover:bg-[#F3F7F8] dark:hover:bg-[#203846] transition-all duration-200"
             >
-              <div className="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center">
-                <User size={16} className="text-white" />
+              <div className="w-9 h-9 bg-[#0787C9] rounded-xl flex items-center justify-center shadow-sm">
+                <User size={17} className="text-white" />
               </div>
+
               <div className="hidden sm:block text-left">
-                <p className="text-sm font-medium text-slate-900 dark:text-white">
+                <p className="text-sm font-semibold text-[#183B56] dark:text-[#EDF5F7]">
                   {user?.firstName} {user?.lastName}
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 capitalize">
+                <p className="text-xs text-[#718592] dark:text-[#A8BBC5] capitalize">
                   {user?.role}
                 </p>
               </div>
+
               <ChevronDown
                 size={16}
-                className={`transition-transform duration-200 ${isProfileOpen ? 'rotate-180' : ''}`}
+                className={`text-[#718592] dark:text-[#A8BBC5] transition-transform duration-200 ${isProfileOpen ? 'rotate-180' : ''}`}
               />
             </motion.button>
 
-            {/* Profile dropdown */}
             <AnimatePresence>
               {isProfileOpen && (
                 <motion.div
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  transition={{ duration: 0.2 }}
-                  className="absolute right-0 mt-2 w-64 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 shadow-lg overflow-hidden"
+                  initial={{ opacity: 0, y: -8, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -8, scale: 0.97 }}
+                  transition={{ duration: 0.18 }}
+                  className="absolute right-0 mt-2 w-64 bg-white dark:bg-[#1B3040] rounded-2xl border border-[#DCE8EC] dark:border-[#36505F] shadow-[0_12px_35px_rgba(24,59,86,0.15)] dark:shadow-black/30 overflow-hidden"
                 >
-                  <div className="p-4 border-b border-slate-200 dark:border-slate-700">
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Signed in as</p>
-                    <p className="text-sm font-medium text-slate-900 dark:text-white break-all">
+                  <div className="p-4 bg-gradient-to-r from-[#F0F6F7] to-white dark:from-[#203B49] dark:to-[#1B3040] border-b border-[#DCE8EC] dark:border-[#36505F]">
+                    <p className="text-xs text-[#718592] dark:text-[#A8BBC5] mb-1">
+                      Signed in as
+                    </p>
+                    <p className="text-sm font-semibold text-[#183B56] dark:text-white break-all">
                       {user?.email}
                     </p>
                   </div>
@@ -114,17 +139,18 @@ const Header = ({ isDark, setIsDark }) => {
                     <button
                       type="button"
                       onClick={openMobileHotspot}
-                      className="w-full flex items-center gap-2 px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+                      className="w-full flex items-center gap-3 px-4 py-3 text-sm font-medium text-[#425D6D] dark:text-[#D5E3E9] hover:bg-[#EAF4F3] dark:hover:bg-[#294653] hover:text-[#008B8B] transition-colors"
                     >
-                      <Wifi size={16} />
+                      <Wifi size={17} />
                       Mobile Hotspot
                     </button>
+
                     <button
                       type="button"
                       onClick={handleLogout}
-                      className="w-full flex items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-slate-100 dark:hover:bg-slate-700"
+                      className="w-full flex items-center gap-3 px-4 py-3 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
                     >
-                      <LogOut size={16} />
+                      <LogOut size={17} />
                       Logout
                     </button>
                   </div>
@@ -141,33 +167,38 @@ const Header = ({ isDark, setIsDark }) => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+            className="fixed inset-0 bg-[#0B1B28]/60 backdrop-blur-sm flex items-center justify-center z-50 p-4"
             onClick={() => setIsHotspotOpen(false)}
           >
             <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
+              initial={{ scale: 0.96, opacity: 0, y: 8 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.96, opacity: 0, y: 8 }}
               transition={{ duration: 0.2 }}
-              className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden"
+              className="bg-white dark:bg-[#1B3040] rounded-2xl border border-[#DCE8EC] dark:border-[#36505F] shadow-2xl w-full max-w-lg overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+              <div className="px-5 py-4 bg-gradient-to-r from-[#00615C] to-[#008B8B] flex items-center justify-between">
                 <div>
-                  <div className="text-base font-semibold text-slate-900 dark:text-white">Mobile Hotspot</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">Open this app on your phone (same WiFi)</div>
+                  <div className="text-base font-semibold text-white">
+                    Mobile Hotspot
+                  </div>
+                  <div className="text-xs text-white/75 mt-1">
+                    Open this app on your phone (same WiFi)
+                  </div>
                 </div>
+
                 <button
                   type="button"
                   onClick={() => setIsHotspotOpen(false)}
-                  className="px-3 py-1.5 rounded-lg text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="px-3 py-1.5 rounded-lg text-sm text-white/90 hover:bg-white/15 transition-colors"
                 >
                   Close
                 </button>
               </div>
 
-              <div className="p-5 space-y-3">
-                <div className="text-sm text-slate-700 dark:text-slate-200">
+              <div className="p-5 space-y-4">
+                <div className="text-sm leading-6 text-[#526B79] dark:text-[#D2E0E6]">
                   1) Make sure your mobile and PC are on the same WiFi network.
                   <br />
                   2) Open any one link below in your mobile browser.
@@ -176,7 +207,9 @@ const Header = ({ isDark, setIsDark }) => {
                 </div>
 
                 {hotspotLoading && (
-                  <div className="text-sm text-slate-600 dark:text-slate-300">Generating link...</div>
+                  <div className="text-sm text-[#008B8B] dark:text-[#69C1BA]">
+                    Generating link...
+                  </div>
                 )}
 
                 {!!hotspotError && (
@@ -184,7 +217,9 @@ const Header = ({ isDark, setIsDark }) => {
                 )}
 
                 {!hotspotLoading && !hotspotError && hotspotUrls.length === 0 && (
-                  <div className="text-sm text-slate-600 dark:text-slate-300">No network address found.</div>
+                  <div className="text-sm text-[#718592] dark:text-[#A8BBC5]">
+                    No network address found.
+                  </div>
                 )}
 
                 <div className="space-y-2">
@@ -193,18 +228,15 @@ const Header = ({ isDark, setIsDark }) => {
                       <input
                         readOnly
                         value={u}
-                        className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs"
+                        className="flex-1 min-w-0 px-3 py-2.5 rounded-lg border border-[#DCE8EC] dark:border-[#36505F] bg-[#F4F8F9] dark:bg-[#142735] text-[#183B56] dark:text-white text-xs"
                       />
+
                       <button
                         type="button"
                         onClick={() => {
-                          try {
-                            navigator.clipboard.writeText(u);
-                          } catch (e) {
-                            // Ignore
-                          }
+                          navigator.clipboard.writeText(u).catch(() => {});
                         }}
-                        className="px-3 py-2 rounded-lg text-xs bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700"
+                        className="px-4 py-2.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-[#00615C] to-[#008B8B] text-white hover:shadow-lg hover:shadow-[#008B8B]/20 hover:-translate-y-0.5 transition-all duration-200"
                       >
                         Copy
                       </button>
