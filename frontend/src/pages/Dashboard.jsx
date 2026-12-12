@@ -9,6 +9,7 @@ import { getLowStockMaterials } from '../services/productionService';
 const Dashboard = () => {
   const user = useAuthStore((state) => state.user);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [metrics, setMetrics] = useState({
     outstanding: 0,
     customers: 0,
@@ -65,7 +66,8 @@ const Dashboard = () => {
   const fetchDashboardData = async () => {
     try {
       setLoading(true);
-      
+      setError('');
+
       // Get current date and calculate date ranges
       const now = new Date();
       const currentYear = now.getFullYear();
@@ -232,8 +234,15 @@ const Dashboard = () => {
       
       setRecentActivity(activities.slice(0, 8));
       
-    } catch (error) {
-      console.error('Error fetching dashboard data:', error);
+    } catch (err) {
+      console.error('Error fetching dashboard data:', err);
+      setError(
+        err?.response?.status === 401
+          ? 'Your session has expired. Please log in again to see live data.'
+          : err?.response?.status === 429
+            ? 'Too many requests right now - the dashboard will retry shortly.'
+            : 'Could not load dashboard data. Check your connection and try again.'
+      );
     } finally {
       setLoading(false);
     }
@@ -257,6 +266,16 @@ const Dashboard = () => {
 
   const formatPKR = (amount) => {
     return `PKR ${Number(amount || 0).toLocaleString()}`;
+  };
+
+  // Chart Y-axis labels need to stay short (e.g. "16M" not "16,000,000") or
+  // they get clipped by the chart's left margin - recharts doesn't resize
+  // the plot area to fit long tick labels automatically.
+  const formatCompactNumber = (value) => {
+    const num = Number(value || 0);
+    if (Math.abs(num) >= 1_000_000) return `${(num / 1_000_000).toFixed(num % 1_000_000 === 0 ? 0 : 1)}M`;
+    if (Math.abs(num) >= 1_000) return `${(num / 1_000).toFixed(num % 1_000 === 0 ? 0 : 1)}K`;
+    return num.toLocaleString();
   };
 
   const StatCard = ({ icon: Icon, label, value, trend, color }) => (
@@ -295,6 +314,26 @@ const Dashboard = () => {
           Welcome back, {user?.firstName}! Here's your financial overview.
         </p>
       </motion.div>
+
+      {error && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="flex items-center justify-between gap-4 p-4 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800"
+        >
+          <div className="flex items-center gap-2 text-red-700 dark:text-red-400 text-sm">
+            <AlertCircle size={18} />
+            {error}
+          </div>
+          <button
+            type="button"
+            onClick={fetchDashboardData}
+            className="shrink-0 text-sm font-medium text-red-700 dark:text-red-400 hover:underline"
+          >
+            Retry
+          </button>
+        </motion.div>
+      )}
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
@@ -492,11 +531,12 @@ const Dashboard = () => {
         >
           <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-6">Revenue Trend</h2>
           <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={revenueData}>
+            <LineChart data={revenueData} margin={{ top: 5, right: 10, bottom: 5, left: 10 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
               <XAxis dataKey="month" stroke="#94a3b8" />
-              <YAxis stroke="#94a3b8" />
+              <YAxis stroke="#94a3b8" tickFormatter={formatCompactNumber} width={55} />
               <Tooltip
+                formatter={(value) => formatPKR(value)}
                 contentStyle={{
                   backgroundColor: '#1e293b',
                   border: 'none',
@@ -516,7 +556,6 @@ const Dashboard = () => {
           </ResponsiveContainer>
         </motion.div>
 
-       
 {/* Expense Chart */}
 <motion.div
   initial={{ opacity: 0, y: 20 }}
@@ -565,6 +604,8 @@ const Dashboard = () => {
           tick={{ fill: '#64748b', fontSize: 12 }}
           axisLine={false}
           tickLine={false}
+          tickFormatter={formatCompactNumber}
+          width={55}
         />
 
         <Tooltip
@@ -577,10 +618,7 @@ const Dashboard = () => {
             padding: '10px 14px',
             boxShadow: '0 4px 12px rgba(0,0,0,0.12)'
           }}
-          formatter={(value) => [
-            `PKR ${Number(value || 0).toLocaleString()}`,
-            'Expense'
-          ]}
+          formatter={(value) => [formatPKR(value), 'Expense']}
         />
 
         <Bar
@@ -599,7 +637,6 @@ const Dashboard = () => {
     </p>
   )}
 </motion.div>
-
       </div>
 
       {/* Recent Activity */}
