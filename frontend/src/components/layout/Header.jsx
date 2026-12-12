@@ -49,8 +49,8 @@ const Header = ({ isDark, setIsDark }) => {
     <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#172B3A]/95 backdrop-blur-xl border-b border-[#DCE8EC] dark:border-[#304957] shadow-sm transition-colors duration-300">
       <div className="h-16 pl-20 pr-4 sm:pr-6 lg:px-6 flex items-center justify-between">
         <div className="flex items-center min-w-0">
-          <h1 className="text-base sm:text-lg font-bold tracking-tight whitespace-nowrap text-[#008B8B] dark:text-[#5DD6CA]">
-            Zain Khusnood Printers
+          <h1 className="text-base sm:text-lg font-bold tracking-tight whitespace-nowrap text-primary-600 dark:text-primary-400">
+            Zain Group
           </h1>
         </div>
 

@@ -15,7 +15,7 @@ import {
   Factory,
   Wrench,
 } from 'lucide-react';
-import logoImage from '../../images/Logo Image.png';
+import logoImage from '../../images/Meshy_AI_.png';
 
 const Sidebar = ({ isOpen, setIsOpen }) => {
   const location = useLocation();
@@ -52,7 +52,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         type="button"
         whileTap={{ scale: 0.92 }}
         onClick={() => setIsOpen(!isOpen)}
-        className="lg:hidden fixed top-4 left-4 z-50 p-2.5 rounded-xl bg-white dark:bg-[#1B3040] text-[#00615C] dark:text-white shadow-lg border border-[#DCE8EC] dark:border-[#36505F]"
+        className="lg:hidden fixed top-4 left-4 z-50 p-2.5 rounded-xl bg-primary-600 dark:bg-primary-700 text-white shadow-lg border border-primary-700 dark:border-primary-600"
         aria-label="Toggle sidebar"
       >
         {isOpen ? <X size={23} /> : <Menu size={23} />}
@@ -63,20 +63,22 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         initial={{ x: -224 }}
         animate={{ x: isOpen || isDesktop ? 0 : -224 }}
         transition={{ duration: 0.3, ease: 'easeInOut' }}
-        className="sidebar-panel fixed left-0 top-0 h-screen w-56 bg-[#003B38] dark:bg-[#092D2B] border-r border-[#07534D] z-40 lg:static lg:translate-x-0 flex flex-col shadow-[5px_0_25px_rgba(0,45,42,0.12)]"
+        className="sidebar-panel fixed left-0 top-0 h-screen w-56 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 z-40 lg:static lg:translate-x-0 flex flex-col shadow-[5px_0_25px_rgba(0,45,42,0.06)]"
       >
         {/* Logo */}
-        <div className="shrink-0 flex justify-center items-center py-6 px-4 border-b border-[#14534F]">
-          <img
-            src={logoImage}
-            alt="Zain Khusnood Printers"
-            className="w-[130px] h-auto object-contain"
-          />
+        <div className="shrink-0 flex justify-center items-center py-8 px-4 border-b border-slate-200 dark:border-slate-800 overflow-hidden">
+          <div className="w-[130px] h-[130px] overflow-hidden flex items-center justify-center">
+            <img
+              src={logoImage}
+              alt="Zain Khusnood Printers"
+              className="w-[220%] h-[220%] max-w-none object-contain"
+            />
+          </div>
         </div>
 
         {/* Menu Heading */}
         <div className="px-5 pt-6 pb-3">
-          <p className="text-[10px] uppercase tracking-[0.2em] font-bold text-[#A8D4CD]">
+          <p className="text-[10px] uppercase tracking-[0.2em] font-bold text-slate-400 dark:text-slate-500">
             Main Menu
           </p>
         </div>
@@ -94,14 +96,14 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
                 onClick={() => setIsOpen(false)}
                 className={`sidebar-link group relative flex items-center gap-3 px-6 py-3 text-sm overflow-hidden transition-all duration-300 ease-out ${
                   active
-                    ? 'sidebar-link-active bg-white dark:bg-[#E7F4F1] text-[#006B65] dark:text-[#00615C] font-semibold shadow-sm'
-                    : 'text-[#D5F0EB] hover:text-white hover:bg-[#07534D] font-medium'
+                    ? 'sidebar-link-active bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 font-semibold'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-primary-700 dark:hover:text-white hover:bg-primary-50 dark:hover:bg-primary-900/20 font-medium'
                 }`}
               >
                 {/* Hover Background Animation */}
                 {!active && (
                   <motion.span
-                    className="absolute inset-0 bg-gradient-to-r from-[#087C72]/50 to-[#0B665F]/10 origin-left"
+                    className="absolute inset-0 bg-gradient-to-r from-primary-50 dark:from-primary-900/30 to-transparent origin-left"
                     initial={{ scaleX: 0, opacity: 0 }}
                     whileHover={{ scaleX: 1, opacity: 1 }}
                     transition={{ duration: 0.3, ease: 'easeOut' }}
@@ -113,7 +115,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
                 {active && (
                   <motion.span
                     layoutId="sidebar-active-indicator"
-                    className="absolute left-0 top-0 bottom-0 w-[3px] bg-[#008B8B]"
+                    className="absolute left-0 top-0 bottom-0 w-[3px] bg-primary-600"
                     transition={{
                       type: 'spring',
                       stiffness: 350,
@@ -140,8 +142,8 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
                     strokeWidth={active ? 2.4 : 2}
                     className={`transition-colors duration-300 ${
                       active
-                        ? 'text-[#008B8B]'
-                        : 'text-[#B5DED7] group-hover:text-[#70D1C5]'
+                        ? 'text-primary-600 dark:text-primary-400'
+                        : 'text-slate-400 dark:text-slate-500 group-hover:text-primary-600 dark:group-hover:text-primary-400'
                     }`}
                   />
                 </motion.span>
@@ -164,14 +166,14 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
                   <motion.span
                     initial={{ scale: 0, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
-                    className="relative z-10 ml-auto w-1.5 h-1.5 rounded-full bg-[#008B8B]"
+                    className="relative z-10 ml-auto w-1.5 h-1.5 rounded-full bg-primary-600"
                   />
                 )}
 
                 {/* Hover Arrow */}
                 {!active && (
                   <motion.span
-                    className="relative z-10 text-[#70D1C5] opacity-0 group-hover:opacity-100 transition-all duration-300"
+                    className="relative z-10 text-primary-600 dark:text-primary-400 opacity-0 group-hover:opacity-100 transition-all duration-300"
                     initial={{ x: -5 }}
                     whileHover={{ x: 0 }}
                   >
@@ -184,8 +186,8 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
         </nav>
 
         {/* Footer */}
-        <div className="shrink-0 px-5 py-4 border-t border-[#14534F] bg-black/5">
-          <p className="text-[11px] text-[#A8D4CD] text-center tracking-wide">
+        <div className="shrink-0 px-5 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-black/20">
+          <p className="text-[11px] text-slate-400 dark:text-slate-500 text-center tracking-wide">
             Printing Press ERP
           </p>
         </div>
