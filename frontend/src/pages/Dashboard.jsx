@@ -516,31 +516,90 @@ const Dashboard = () => {
           </ResponsiveContainer>
         </motion.div>
 
-        {/* Expense Chart */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, delay: 0.2 }}
-          className="card p-6"
-        >
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-6">Expenses by Category</h2>
-          <ResponsiveContainer width="100%" height={300}>
-            <BarChart data={expenseData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="category" stroke="#94a3b8" />
-              <YAxis stroke="#94a3b8" />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: '#1e293b',
-                  border: 'none',
-                  borderRadius: '8px',
-                  color: '#f1f5f9'
-                }}
-              />
-              <Bar dataKey="amount" fill="#8b5cf6" radius={[8, 8, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </motion.div>
+       
+{/* Expense Chart */}
+<motion.div
+  initial={{ opacity: 0, y: 20 }}
+  animate={{ opacity: 1, y: 0 }}
+  transition={{ duration: 0.3, delay: 0.2 }}
+  className="card p-6 border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition-all duration-300"
+>
+  <div className="flex items-center justify-between mb-6">
+    <div>
+      <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+        Expenses by Category
+      </h2>
+      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+        Expense distribution across categories
+      </p>
+    </div>
+
+    <div className="p-2 rounded-lg bg-teal-50 dark:bg-teal-900/30">
+      <TrendingUp size={20} className="text-teal-700 dark:text-teal-400" />
+    </div>
+  </div>
+
+  <div className="rounded-xl border border-slate-100 dark:border-slate-700/70 bg-slate-50/70 dark:bg-slate-800/40 p-3">
+    <ResponsiveContainer width="100%" height={300}>
+      <BarChart
+        data={expenseData}
+        margin={{ top: 10, right: 10, left: 5, bottom: 5 }}
+      >
+        <CartesianGrid
+          strokeDasharray="3 3"
+          stroke="#cbd5e1"
+          opacity={0.6}
+          vertical={false}
+        />
+
+        <XAxis
+          dataKey="category"
+          stroke="#64748b"
+          tick={{ fill: '#64748b', fontSize: 12 }}
+          axisLine={{ stroke: '#cbd5e1' }}
+          tickLine={false}
+        />
+
+        <YAxis
+          stroke="#64748b"
+          tick={{ fill: '#64748b', fontSize: 12 }}
+          axisLine={false}
+          tickLine={false}
+        />
+
+        <Tooltip
+          cursor={{ fill: 'rgba(42, 127, 131, 0.08)' }}
+          contentStyle={{
+            backgroundColor: '#183B56',
+            border: '1px solid #2A7F83',
+            borderRadius: '10px',
+            color: '#ffffff',
+            padding: '10px 14px',
+            boxShadow: '0 4px 12px rgba(0,0,0,0.12)'
+          }}
+          formatter={(value) => [
+            `PKR ${Number(value || 0).toLocaleString()}`,
+            'Expense'
+          ]}
+        />
+
+        <Bar
+          dataKey="amount"
+          fill="#2A7F83"
+          radius={[8, 8, 0, 0]}
+          maxBarSize={55}
+        />
+      </BarChart>
+    </ResponsiveContainer>
+  </div>
+
+  {expenseData.length === 0 && (
+    <p className="text-center text-sm text-slate-500 dark:text-slate-400 mt-3">
+      No expense data available for this year.
+    </p>
+  )}
+</motion.div>
+
       </div>
 
       {/* Recent Activity */}

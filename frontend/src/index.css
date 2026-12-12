@@ -1,44 +1,96 @@
+
 @import 'tailwindcss/base';
 @import 'tailwindcss/components';
 @import 'tailwindcss/utilities';
 
+/* =========================================
+   NAVY & TEAL - PREMIUM ERP THEME
+========================================= */
+
+:root {
+  color-scheme: light;
+
+  --color-primary: #183B56;
+  --color-primary-hover: #122F45;
+  --color-accent: #2A7F83;
+  --color-accent-hover: #226B6F;
+  --color-accent-light: #E5F2F1;
+
+  --page-bg: #F3F7F8;
+  --surface: #FFFFFF;
+  --surface-secondary: #EDF3F5;
+
+  --text-primary: #183044;
+  --text-secondary: #647987;
+
+  --border-color: #DCE7EB;
+  --input-bg: #FFFFFF;
+
+  --focus-color: rgba(42, 127, 131, 0.25);
+
+  --card-shadow: 0 2px 12px rgba(24, 59, 86, 0.055);
+  --card-shadow-hover: 0 10px 26px rgba(24, 59, 86, 0.10);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --color-primary: #315F7D;
+  --color-primary-hover: #3D7390;
+  --color-accent: #43A0A1;
+  --color-accent-hover: #56B2B0;
+  --color-accent-light: #203F49;
+
+  --page-bg: #101E2A;
+  --surface: #1B3040;
+  --surface-secondary: #233B4A;
+
+  --text-primary: #EAF2F5;
+  --text-secondary: #A8BBC5;
+
+  --border-color: #304957;
+  --input-bg: #172B3A;
+
+  --focus-color: rgba(67, 160, 161, 0.30);
+
+  --card-shadow: 0 2px 12px rgba(0, 0, 0, 0.12);
+  --card-shadow-hover: 0 10px 26px rgba(0, 0, 0, 0.22);
+}
+
+/* =========================================
+   GLOBAL
+========================================= */
+
 * {
-  border-color: rgb(56, 64, 75);
+  border-color: var(--border-color);
 }
 
 html {
   scroll-behavior: smooth;
 }
 
-/* Thin scrollbar for the sidebar nav - the default browser scrollbar is too
-   thick against the narrow 256px sidebar panel. */
-.sidebar-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(45, 212, 191, 0.4) transparent;
-}
-
-.sidebar-scroll::-webkit-scrollbar {
-  width: 6px;
-}
-
-.sidebar-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.sidebar-scroll::-webkit-scrollbar-thumb {
-  background-color: rgba(45, 212, 191, 0.4);
-  border-radius: 9999px;
-}
-
-.sidebar-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(45, 212, 191, 0.6);
-}
-
 body {
-  background-color: white;
-  color: rgb(15, 23, 42);
-  transition-property: background-color, color;
-  transition-duration: 300ms;
+  background-color: var(--page-bg);
+  color: var(--text-primary);
+  transition:
+    background-color 250ms ease,
+    color 250ms ease;
+}
+
+button,
+a,
+input,
+textarea,
+select {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease,
+    box-shadow 200ms ease;
 }
 
 input,
@@ -50,244 +102,387 @@ select {
 input:focus,
 textarea:focus,
 select:focus {
-  outline: 2px solid rgb(14, 165, 233);
+  outline: 2px solid var(--focus-color);
   outline-offset: 0;
 }
 
-.dark * {
-  border-color: rgb(55, 65, 81);
+/* Text selection */
+
+::selection {
+  background: rgba(42, 127, 131, 0.22);
+  color: #183B56;
 }
 
-.dark body {
-  background-color: rgb(3, 7, 18);
-  color: rgb(241, 245, 249);
+.dark ::selection {
+  background: rgba(67, 160, 161, 0.30);
+  color: #FFFFFF;
 }
 
-.dark input:focus,
-.dark textarea:focus,
-.dark select:focus {
-  outline-offset: 0;
+/* =========================================
+   SCROLLBAR
+========================================= */
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
 }
 
-/* Component classes below are wrapped in @layer components so that
-   Tailwind utility classes (e.g. pl-10 on a search input) always win over
-   these shorthand defaults, regardless of source order in this file -
-   without the layer, a later plain-CSS rule like `.input-field { padding:
-   0.5rem 1rem }` silently overrides an earlier-applied `pl-10` utility,
-   which is what caused search-bar icons to overlap their placeholder text. */
-@layer components {
-
-/* Button Styles */
-.btn-primary {
-  padding: 0.5rem 1rem;
-  background-color: rgb(37, 99, 235);
-  color: white;
-  border-radius: 0.5rem;
-  font-weight: 500;
-  transition-property: background-color;
-  transition-duration: 200ms;
-  cursor: pointer;
+::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-.btn-primary:hover {
-  background-color: rgb(29, 78, 216);
+::-webkit-scrollbar-thumb {
+  background: #C4D6DC;
+  border-radius: 20px;
 }
 
-.btn-primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+::-webkit-scrollbar-thumb:hover {
+  background: #7CA9AE;
 }
 
-.btn-secondary {
-  padding: 0.5rem 1rem;
-  background-color: rgb(241, 245, 249);
-  color: rgb(15, 23, 42);
-  border-radius: 0.5rem;
-  font-weight: 500;
-  transition-property: background-color;
-  transition-duration: 200ms;
+.dark ::-webkit-scrollbar-thumb {
+  background: #385563;
 }
 
-.btn-secondary:hover {
-  background-color: rgb(226, 232, 240);
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #56868A;
 }
 
-.btn-ghost {
-  padding: 0.5rem 1rem;
-  color: rgb(71, 85, 105);
-  border-radius: 0.5rem;
-  font-weight: 500;
-  transition-property: background-color;
-  transition-duration: 200ms;
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(112, 209, 197, 0.45) transparent;
 }
 
-.btn-ghost:hover {
-  background-color: rgb(241, 245, 249);
+.sidebar-scroll::-webkit-scrollbar {
+  width: 5px;
 }
 
-/* Card Styles */
-.card {
-  background-color: white;
-  border-radius: 0.75rem;
-  border: 1px solid rgb(226, 232, 240);
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-.card-lg {
-  background-color: white;
-  border-radius: 0.75rem;
-  border: 1px solid rgb(226, 232, 240);
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-}
-
-/* Input Styles */
-.input-field {
-  width: 100%;
-  padding: 0.5rem 1rem;
-  background-color: white;
-  border: 1px solid rgb(226, 232, 240);
-  border-radius: 0.5rem;
-  color: rgb(15, 23, 42);
-}
-
-.input-field::placeholder {
-  color: rgb(148, 163, 184);
-}
-
-/* Badge Styles */
-.badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.25rem 0.75rem;
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(112, 209, 197, 0.35);
   border-radius: 9999px;
-  font-size: 0.75rem;
-  font-weight: 500;
 }
 
-.badge-primary {
-  background-color: rgb(219, 234, 254);
-  color: rgb(30, 58, 138);
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: #70D1C5;
 }
 
-.badge-success {
-  background-color: rgb(220, 252, 231);
-  color: rgb(22, 101, 52);
+/* =========================================
+   SIDEBAR
+========================================= */
+
+.sidebar-panel {
+  transition:
+    background 250ms ease,
+    box-shadow 250ms ease;
 }
 
-.badge-warning {
-  background-color: rgb(254, 243, 199);
-  color: rgb(120, 53, 15);
+.sidebar-link {
+  position: relative;
+  overflow: hidden;
 }
 
-.badge-danger {
-  background-color: rgb(254, 226, 226);
-  color: rgb(127, 29, 29);
+.sidebar-link:not(.sidebar-link-active)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(112, 209, 197, 0.10),
+    transparent
+  );
+  opacity: 0;
+  transition: opacity 200ms ease;
+  pointer-events: none;
 }
 
-/* Table Styles */
-.table-cell {
-  padding: 0.75rem 1rem;
-  font-size: 0.875rem;
-  color: rgb(15, 23, 42);
+.sidebar-link:not(.sidebar-link-active):hover::before {
+  opacity: 1;
 }
 
-.table-header {
-  padding: 0.75rem 1rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: rgb(71, 85, 105);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+.sidebar-link-active {
+  box-shadow:
+    0 5px 14px rgba(7, 30, 43, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
-} /* end @layer components */
+/* =========================================
+   COMPONENT STYLES
+========================================= */
 
-/* Utility Classes */
-.transition-smooth {
-  transition-property: all;
-  transition-duration: 300ms;
-  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* Dark Mode Styles - driven by the app's own .dark class toggle (Header's
-   sun/moon button), not the OS/browser prefers-color-scheme. Using a media
-   query here let the OS theme silently override the app's own light/dark
-   choice, producing a dark card background with light-mode text colors. */
 @layer components {
+
+  /* Primary Button */
+
+  .btn-primary {
+    padding: 0.6rem 1.1rem;
+    background: linear-gradient(115deg, #183B56, #2A7F83);
+    color: #FFFFFF;
+    border: 1px solid transparent;
+    border-radius: 0.65rem;
+    font-weight: 600;
+    box-shadow: 0 3px 9px rgba(24, 59, 86, 0.15);
+    transition: all 200ms ease;
+    cursor: pointer;
+  }
+
+  .btn-primary:hover {
+    background: linear-gradient(115deg, #122F45, #226B6F);
+    box-shadow: 0 6px 15px rgba(42, 127, 131, 0.20);
+    transform: translateY(-1px);
+  }
+
+  .btn-primary:active {
+    transform: translateY(0);
+  }
+
+  .btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+
+  /* Secondary Button */
+
+  .btn-secondary {
+    padding: 0.6rem 1.1rem;
+    background-color: var(--surface-secondary);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 0.65rem;
+    font-weight: 500;
+    transition: all 200ms ease;
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--color-accent);
+    background-color: var(--accent-light, var(--color-accent-light));
+  }
+
+  /* Ghost Button */
+
+  .btn-ghost {
+    padding: 0.6rem 1rem;
+    color: var(--text-secondary);
+    border-radius: 0.65rem;
+    transition: all 200ms ease;
+  }
+
+  .btn-ghost:hover {
+    background-color: var(--surface-secondary);
+    color: var(--color-accent);
+  }
+
+  /* Cards */
+
+  .card,
+  .card-lg {
+    background-color: var(--surface);
+    border: 1px solid var(--border-color);
+    border-radius: 0.85rem;
+    box-shadow: var(--card-shadow);
+    transition:
+      background-color 250ms ease,
+      border-color 250ms ease,
+      box-shadow 250ms ease,
+      transform 250ms ease;
+  }
+
+  .card-lg {
+    box-shadow: var(--card-shadow-hover);
+  }
+
+  .card-hover:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--card-shadow-hover);
+    border-color: rgba(42, 127, 131, 0.35);
+  }
+
+  /* Inputs */
+
+  .input-field {
+    width: 100%;
+    padding: 0.65rem 1rem;
+    background-color: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 0.65rem;
+    color: var(--text-primary);
+    transition:
+      border-color 200ms ease,
+      box-shadow 200ms ease,
+      background-color 200ms ease;
+  }
+
+  .input-field:focus {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 3px var(--focus-color);
+  }
+
+  .input-field::placeholder {
+    color: var(--text-secondary);
+    opacity: 0.7;
+  }
+
+  /* Badges */
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.75rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  .badge-primary {
+    background-color: #E5EEF4;
+    color: #183B56;
+  }
+
+  .badge-success {
+    background-color: #DCFCE7;
+    color: #166534;
+  }
+
+  .badge-warning {
+    background-color: #FEF3C7;
+    color: #92400E;
+  }
+
+  .badge-danger {
+    background-color: #FEE2E2;
+    color: #991B1B;
+  }
+
+  /* Tables */
+
+  .table-cell {
+    padding: 0.8rem 1rem;
+    font-size: 0.875rem;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .table-header {
+    padding: 0.8rem 1rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    background-color: var(--surface-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.055em;
+  }
+}
+
+/* =========================================
+   DARK MODE COMPONENTS
+========================================= */
+
+.dark .btn-primary {
+  background: linear-gradient(115deg, #28617B, #328D8C);
+  color: #FFFFFF;
+}
+
+.dark .btn-primary:hover {
+  background: linear-gradient(115deg, #34758D, #43A0A1);
+}
 
 .dark .btn-secondary {
-  background-color: rgb(30, 41, 59);
-  color: rgb(241, 245, 249);
+  background-color: var(--surface-secondary);
+  color: var(--text-primary);
+  border-color: var(--border-color);
 }
 
 .dark .btn-secondary:hover {
-  background-color: rgb(51, 65, 85);
+  background-color: #2C4656;
+  border-color: #43A0A1;
 }
 
 .dark .btn-ghost {
-  color: rgb(148, 163, 184);
+  color: var(--text-secondary);
 }
 
 .dark .btn-ghost:hover {
-  background-color: rgb(30, 41, 59);
+  background-color: var(--surface-secondary);
+  color: #69C1BA;
 }
 
-.dark .card {
-  background-color: rgb(15, 23, 42);
-  border-color: rgb(51, 65, 85);
-}
-
+.dark .card,
 .dark .card-lg {
-  background-color: rgb(15, 23, 42);
-  border-color: rgb(51, 65, 85);
+  background-color: var(--surface);
+  border-color: var(--border-color);
 }
 
 .dark .input-field {
-  background-color: rgb(30, 41, 59);
-  border-color: rgb(51, 65, 85);
-  color: rgb(241, 245, 249);
+  background-color: var(--input-bg);
+  border-color: var(--border-color);
+  color: var(--text-primary);
 }
 
-.dark .input-field::placeholder {
-  color: rgb(100, 116, 139);
+.dark .input-field:focus {
+  border-color: var(--color-accent);
 }
 
 .dark .badge-primary {
-  background-color: rgb(30, 58, 138);
-  color: rgb(191, 219, 254);
+  background-color: #24465D;
+  color: #C6E1F0;
 }
 
 .dark .badge-success {
-  background-color: rgb(6, 78, 59);
-  color: rgb(167, 243, 208);
+  background-color: #14532D;
+  color: #BBF7D0;
 }
 
 .dark .badge-warning {
-  background-color: rgb(120, 53, 15);
-  color: rgb(254, 243, 199);
+  background-color: #713F12;
+  color: #FDE68A;
 }
 
 .dark .badge-danger {
-  background-color: rgb(127, 29, 29);
-  color: rgb(254, 226, 226);
-}
-
-.dark .badge-blue {
-  background-color: rgb(29, 78, 216);
-  color: rgb(219, 234, 254);
-}
-
-.dark .badge-green {
-  background-color: rgb(22, 163, 74);
-  color: rgb(220, 252, 231);
+  background-color: #7F1D1D;
+  color: #FECACA;
 }
 
 .dark .table-cell {
-  color: rgb(241, 245, 249);
+  color: var(--text-primary);
+  border-color: var(--border-color);
 }
 
 .dark .table-header {
-  color: rgb(148, 163, 184);
+  color: var(--text-secondary);
+  background-color: #223B4B;
 }
 
-} /* end @layer components */
+/* =========================================
+   SMOOTH TRANSITIONS
+========================================= */
+
+.transition-smooth {
+  transition: all 250ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.theme-transition {
+  transition:
+    background-color 250ms ease,
+    color 250ms ease,
+    border-color 250ms ease,
+    box-shadow 250ms ease;
+}
+
+/* Respect reduced-motion accessibility setting */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
