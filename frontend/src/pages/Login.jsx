@@ -45,17 +45,17 @@ const Login = () => {
       </div>
 
       {/* Right half: sign-in */}
-      <div className="w-full md:w-1/2 flex-1 flex flex-col items-center justify-center bg-slate-50 px-4 py-10">
+      <div className="w-full md:w-1/2 flex-1 flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-900 px-4 py-10">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
-          className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200 p-8"
+          className="w-full max-w-md bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-8"
         >
           {/* Heading */}
           <div className="text-center mb-8">
-            <h1 className="text-2xl font-bold text-slate-900">Sign in to your account</h1>
-            <p className="text-sm text-slate-500 mt-2">
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Sign in to your account</h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
               Manage customers, jobs, invoicing and production in one place.
             </p>
           </div>
@@ -65,9 +65,9 @@ const Login = () => {
             <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="mb-6 p-3 bg-red-50 border border-red-200 rounded-lg"
+              className="mb-6 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg"
             >
-              <p className="text-sm text-red-700">{error}</p>
+              <p className="text-sm text-red-700 dark:text-red-400">{error}</p>
             </motion.div>
           )}
 
@@ -75,7 +75,7 @@ const Login = () => {
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Email */}
             <div>
-              <label htmlFor="login-email" className="block text-xs font-semibold tracking-wide text-slate-500 uppercase mb-1.5">
+              <label htmlFor="login-email" className="block text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400 uppercase mb-1.5">
                 Email Address
               </label>
               <div className="relative">
@@ -89,14 +89,14 @@ const Login = () => {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@company.com"
                   disabled={isLoading}
-                  className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full pl-11 pr-4 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                 />
               </div>
             </div>
 
             {/* Password */}
             <div>
-              <label htmlFor="login-password" className="block text-xs font-semibold tracking-wide text-slate-500 uppercase mb-1.5">
+              <label htmlFor="login-password" className="block text-xs font-semibold tracking-wide text-slate-500 dark:text-slate-400 uppercase mb-1.5">
                 Password
               </label>
               <div className="relative">
@@ -110,7 +110,7 @@ const Login = () => {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
                   disabled={isLoading}
-                  className="w-full pl-11 pr-11 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full pl-11 pr-11 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                 />
                 <button
                   type="button"
@@ -154,7 +154,7 @@ const Login = () => {
           </form>
         </motion.div>
 
-        <p className="text-center text-xs text-slate-400 mt-6">
+        <p className="text-center text-xs text-slate-400 dark:text-slate-500 mt-6">
           Zain Khusnood Printers &copy; {new Date().getFullYear()}
         </p>
       </div>
