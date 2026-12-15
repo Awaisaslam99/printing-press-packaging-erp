@@ -19,6 +19,7 @@ const Expenses = () => {
   const [hasMore, setHasMore] = useState(true);
   const [offset, setOffset] = useState(0);
   const [error, setError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -40,7 +41,7 @@ const Expenses = () => {
   const [machines, setMachines] = useState([]);
 
   useEffect(() => {
-    machineService.getAll({ limit: 500 })
+    machineService.getActive()
       .then((res) => setMachines(res.data || []))
       .catch(() => setMachines([]));
   }, []);
@@ -515,6 +516,7 @@ const Expenses = () => {
         amount: parseFloat(formData.amount),
         expense_date: formData.date,
         payment_method: formData.paymentMethod,
+        status: formData.status,
         machine_id: formData.machineId ? parseInt(formData.machineId, 10) : null
       };
 
@@ -530,6 +532,9 @@ const Expenses = () => {
         status: 'pending',
         machineId: ''
       });
+      setError('');
+      setSuccessMessage('Expense updated successfully');
+      setTimeout(() => setSuccessMessage(''), 3000);
       // Use debounced fetch to avoid rate limiting
       setTimeout(() => fetchExpensesAndStats(), 100);
     } catch (error) {
@@ -847,6 +852,17 @@ const Expenses = () => {
           className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg"
         >
           {error}
+        </motion.div>
+      )}
+
+      {/* Success Message */}
+      {successMessage && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 text-green-700 dark:text-green-300 px-4 py-3 rounded-lg"
+        >
+          {successMessage}
         </motion.div>
       )}
 
@@ -1179,6 +1195,9 @@ const Expenses = () => {
                     <option key={m.id} value={m.id}>{m.name}</option>
                   ))}
                 </select>
+                {machines.length === 0 && (
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">No machines available</p>
+                )}
               </div>
             </div>
           </div>
@@ -1416,6 +1435,9 @@ const Expenses = () => {
                     <option key={m.id} value={m.id}>{m.name}</option>
                   ))}
                 </select>
+                {machines.length === 0 && (
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">No machines available</p>
+                )}
               </div>
             </div>
           </div>

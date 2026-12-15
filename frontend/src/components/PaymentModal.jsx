@@ -78,20 +78,26 @@ const PaymentModal = ({
     [customers, formData.customer_id]
   );
 
-  // Compute balance from fetched invoices (most accurate)
+  // Compute balance from fetched invoices, but always agree with the
+  // backend's net_due (which also folds in manual ledger debits/credits -
+  // see customer.repository.js) so this never shows a balance that
+  // contradicts the "pending invoices" list it's displayed next to.
   const customerBalance = useMemo(() => {
-    // Prefer live invoice calculation
     const invoiceDueTotal = invoices.reduce((sum, inv) => sum + Number(inv.amount_due || 0), 0);
     const advanceBalance = Number(selectedCustomer?.advance_balance || 0);
-    // If we have live invoices use that, otherwise fall back to backend-computed total_due
-    const totalDue = invoices.length > 0 
-      ? invoiceDueTotal 
+    const totalDue = invoices.length > 0
+      ? invoiceDueTotal
       : Number(selectedCustomer?.total_due || 0);
-    const netBalance = totalDue - advanceBalance;
+    const netBalance = selectedCustomer ? Number(selectedCustomer.net_due ?? Math.max(totalDue - advanceBalance, 0)) : 0;
+    // Any part of net_due not tied to a specific pending invoice (a ledger
+    // debit, or an advance shortfall) - shown separately so the UI never
+    // says "no pending invoices" while still showing a positive balance.
+    const unallocatedBalance = Math.max(netBalance - invoiceDueTotal, 0);
     return {
       totalDue,
       advanceBalance,
       netBalance,
+      unallocatedBalance,
       invoiceCount: invoices.length
     };
   }, [invoices, selectedCustomer]);
@@ -119,7 +125,7 @@ const PaymentModal = ({
     const cust = customers.find(c => c.id === parseInt(customerIdValue, 10));
     let amountSuggestion = '';
     if (cust) {
-      const netDue = Number(cust.total_due || 0) - Number(cust.advance_balance || 0);
+      const netDue = Number(cust.net_due ?? Math.max(Number(cust.total_due || 0) - Number(cust.advance_balance || 0), 0));
       amountSuggestion = netDue > 0 ? String(Math.round(netDue)) : '';
     }
     setFormData(prev => ({
@@ -262,10 +268,9 @@ const PaymentModal = ({
               >
                 <option value="">Choose a customer...</option>
                 {customers.map((c) => {
-                  const due = Number(c.total_due || 0);
                   const advance = Number(c.advance_balance || 0);
-                  const net = due - advance;
-                  const label = net > 0 
+                  const net = Number(c.net_due ?? Math.max(Number(c.total_due || 0) - advance, 0));
+                  const label = net > 0
                     ? `Due: PKR ${net.toLocaleString()}` 
                     : advance > 0 
                       ? `Advance: PKR ${advance.toLocaleString()}` 
@@ -374,10 +379,17 @@ const PaymentModal = ({
 
               {!loadingInvoices && invoices.length === 0 && selectedCustomer && (
                 <div className="px-4 py-2.5 border-t border-slate-200 dark:border-slate-700">
-                  <div className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400">
-                    <CheckCircle size={13} />
-                    <span>No pending invoices — any payment will be saved as advance</span>
-                  </div>
+                  {customerBalance.unallocatedBalance > 0 ? (
+                    <div className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400">
+                      <AlertCircle size={13} />
+                      <span>No pending invoices — {formatPKR(customerBalance.unallocatedBalance)} is an unallocated customer balance (ledger adjustment)</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400">
+                      <CheckCircle size={13} />
+                      <span>No pending invoices — any payment will be saved as advance</span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

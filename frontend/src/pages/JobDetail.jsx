@@ -448,7 +448,10 @@ const JobDetail = () => {
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{job.job_number}</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{job.title || job.job_number}</h1>
+              <span className="text-sm font-medium text-slate-400 dark:text-slate-500">{job.job_number}</span>
+            </div>
             <p className="text-slate-600 dark:text-slate-400 mt-1">{job.description || 'No description'}</p>
           </div>
           <span className={`badge ${badge.className} inline-flex items-center gap-1.5 text-sm px-3 py-1.5`}>
@@ -457,7 +460,7 @@ const JobDetail = () => {
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-6">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mt-6">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
               <User size={18} className="text-blue-600 dark:text-blue-400" />
@@ -466,6 +469,17 @@ const JobDetail = () => {
               <p className="text-xs text-slate-500 dark:text-slate-400">Customer</p>
               <p className="font-medium text-slate-900 dark:text-white">
                 {job.customer?.business_name || job.customer?.name || '-'}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg">
+              <Package size={18} className="text-indigo-600 dark:text-indigo-400" />
+            </div>
+            <div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Order Quantity</p>
+              <p className="font-medium text-slate-900 dark:text-white">
+                {job.quantity !== null && job.quantity !== undefined ? job.quantity : '-'}
               </p>
             </div>
           </div>
@@ -503,6 +517,13 @@ const JobDetail = () => {
             </div>
           </div>
         </div>
+
+        {job.specifications && (
+          <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-700">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Specifications</p>
+            <p className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap">{job.specifications}</p>
+          </div>
+        )}
       </motion.div>
 
       <motion.div

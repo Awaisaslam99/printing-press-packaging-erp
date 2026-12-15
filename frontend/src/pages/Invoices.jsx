@@ -34,6 +34,7 @@ const Invoices = () => {
   const [showViewModal, setShowViewModal] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [showDropdown, setShowDropdown] = useState(null);
+  const [invoicePayments, setInvoicePayments] = useState([]);
   const [showPrintPreviewModal, setShowPrintPreviewModal] = useState(false);
   const [printPreviewUrl, setPrintPreviewUrl] = useState('');
   const printPreviewFrameRef = useRef(null);
@@ -58,8 +59,8 @@ const Invoices = () => {
     customer_mobile: '',
     invoice_date: new Date().toISOString().split('T')[0],
     due_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-    discount_amount: 0,
-    tax_amount: 0,
+    discount_percent: 0,
+    tax_percent: 0,
     status: 'Unpaid',
     notes: '',
     items: [{ description: '', quantity: 1, unit_price: 0 }]
@@ -331,10 +332,33 @@ const Invoices = () => {
     }, 0);
   };
 
+  // Calculate discount/tax amounts from their percentage of the sub total
+  const calculateDiscountAmount = () => {
+    const subTotal = calculateSubTotal();
+    return subTotal * (Number(formData.discount_percent) || 0) / 100;
+  };
+
+  const calculateTaxAmount = () => {
+    const subTotal = calculateSubTotal();
+    return subTotal * (Number(formData.tax_percent) || 0) / 100;
+  };
+
+  // Derive the discount/tax percentage an already-saved invoice was using,
+  // since the backend only stores the resulting PKR amount.
+  const invoiceDiscountPercent = (invoice) => {
+    const subTotal = Number(invoice?.sub_total || 0);
+    return subTotal > 0 ? (Number(invoice?.discount_amount || 0) / subTotal) * 100 : 0;
+  };
+
+  const invoiceTaxPercent = (invoice) => {
+    const subTotal = Number(invoice?.sub_total || 0);
+    return subTotal > 0 ? (Number(invoice?.tax_amount || 0) / subTotal) * 100 : 0;
+  };
+
   // Calculate grand total
   const calculateGrandTotal = () => {
     const subTotal = calculateSubTotal();
-    return subTotal - (formData.discount_amount || 0) + (formData.tax_amount || 0);
+    return subTotal - calculateDiscountAmount() + calculateTaxAmount();
   };
 
   const getStatusBadgeColor = (status) => {
@@ -387,9 +411,21 @@ const Invoices = () => {
         return;
       }
       
-      // Calculate totals
-      const calculatedSubTotal = calculateSubTotal();
-      const calculatedGrandTotal = calculateGrandTotal();
+      // Drop any fully blank item rows (e.g. an accidental extra "Add Another
+      // Item" click that was never filled in) instead of saving them.
+      const validItems = formData.items.filter(
+        (item) => (item.description || '').trim() !== '' && Number(item.quantity) > 0
+      );
+      if (validItems.length === 0) {
+        alert('Please add at least one item with a description and quantity');
+        return;
+      }
+
+      // Calculate totals from the valid items only
+      const calculatedSubTotal = validItems.reduce((sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.unit_price) || 0), 0);
+      const calculatedDiscountAmount = calculatedSubTotal * (Number(formData.discount_percent) || 0) / 100;
+      const calculatedTaxAmount = calculatedSubTotal * (Number(formData.tax_percent) || 0) / 100;
+      const calculatedGrandTotal = calculatedSubTotal - calculatedDiscountAmount + calculatedTaxAmount;
       
       if (formData.invoice_type === 'temporary') {
         // Handle temporary invoice - store in session only
@@ -402,10 +438,10 @@ const Invoices = () => {
           customer_mobile: formData.customer_mobile,
           invoice_date: formData.invoice_date,
           due_date: formData.due_date,
-          items: formData.items,
+          items: validItems,
           sub_total: calculatedSubTotal,
-          discount_amount: formData.discount_amount,
-          tax_amount: formData.tax_amount,
+          discount_amount: calculatedDiscountAmount,
+          tax_amount: calculatedTaxAmount,
           grand_total: calculatedGrandTotal,
           status: formData.status,
           notes: formData.notes,
@@ -449,10 +485,10 @@ const Invoices = () => {
             customer_mobile: formData.customer_mobile,
             invoice_date: formData.invoice_date,
             due_date: formData.due_date,
-            items: formData.items,
+            items: validItems,
             sub_total: calculatedSubTotal,
-            discount_amount: formData.discount_amount,
-            tax_amount: formData.tax_amount,
+            discount_amount: calculatedDiscountAmount,
+            tax_amount: calculatedTaxAmount,
             grand_total: calculatedGrandTotal,
             status: formData.status,
             notes: formData.notes,
@@ -474,10 +510,13 @@ const Invoices = () => {
             ...(formData.invoice_type === 'walk-through' && { name: formData.customer_name, customer_name: undefined }),
             // Remove customer_name and customer_mobile for business invoices
             ...(formData.invoice_type === 'business' && { customer_name: undefined, customer_mobile: undefined, name: undefined }),
+            items: validItems,
             sub_total: calculatedSubTotal,
+            discount_amount: calculatedDiscountAmount,
+            tax_amount: calculatedTaxAmount,
             grand_total: calculatedGrandTotal
           };
-          
+
           console.log('Form data being sent:', updateData);
           console.log('Calculated sub_total:', calculatedSubTotal);
           console.log('Calculated grand_total:', calculatedGrandTotal);
@@ -496,9 +535,12 @@ const Invoices = () => {
         
         const createData = {
           ...formData,
+          items: validItems,
+          discount_amount: calculatedDiscountAmount,
+          tax_amount: calculatedTaxAmount,
           // Include customer_id for business invoices and walk-through invoices when available
-          customer_id: (formData.invoice_type === 'business' && formData.customer_id) || 
-                      (formData.invoice_type === 'walk-through' && formData.customer_id) ? 
+          customer_id: (formData.invoice_type === 'business' && formData.customer_id) ||
+                      (formData.invoice_type === 'walk-through' && formData.customer_id) ?
                       parseInt(formData.customer_id, 10) : undefined,
           // Backend validation expects `name` for walk-through/temporary invoices
           ...(formData.invoice_type === 'walk-through' && { name: formData.customer_name }),
@@ -569,8 +611,8 @@ const Invoices = () => {
       customer_mobile: '',
       invoice_date: new Date().toISOString().split('T')[0],
       due_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-      discount_amount: 0,
-      tax_amount: 0,
+      discount_percent: 0,
+      tax_percent: 0,
       status: 'Unpaid',
       notes: '',
       items: [
@@ -614,6 +656,18 @@ const Invoices = () => {
       if (fullInvoice) {
         setSelectedInvoice(fullInvoice);
         setShowViewModal(true);
+
+        if (invoice.invoice_type === 'temporary' || invoice.id.toString().startsWith('temp_')) {
+          setInvoicePayments([]);
+        } else {
+          try {
+            const paymentsResponse = await paymentService.getByInvoice(invoice.id, { limit: 100 });
+            setInvoicePayments(paymentsResponse.data || []);
+          } catch (paymentError) {
+            console.error('Failed to fetch payment history:', paymentError);
+            setInvoicePayments([]);
+          }
+        }
       } else {
         console.error('No invoice data received');
         alert('No invoice data available');
@@ -697,8 +751,8 @@ const Invoices = () => {
 	          customer_mobile: fullInvoice.customer_mobile || '',
           invoice_date: fullInvoice.invoice_date ? new Date(fullInvoice.invoice_date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
           due_date: fullInvoice.due_date ? new Date(fullInvoice.due_date).toISOString().split('T')[0] : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-          discount_amount: fullInvoice.discount_amount || 0,
-          tax_amount: fullInvoice.tax_amount || 0,
+          discount_percent: invoiceDiscountPercent(fullInvoice),
+          tax_percent: invoiceTaxPercent(fullInvoice),
           status: fullInvoice.status || 'Unpaid',
           notes: fullInvoice.notes || '',
           items: (fullInvoice.items && Array.isArray(fullInvoice.items) && fullInvoice.items.length > 0) 
@@ -714,8 +768,8 @@ const Invoices = () => {
           customer_mobile: '',
           invoice_date: fullInvoice.invoice_date ? new Date(fullInvoice.invoice_date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
           due_date: fullInvoice.due_date ? new Date(fullInvoice.due_date).toISOString().split('T')[0] : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-          discount_amount: fullInvoice.discount_amount || 0,
-          tax_amount: fullInvoice.tax_amount || 0,
+          discount_percent: invoiceDiscountPercent(fullInvoice),
+          tax_percent: invoiceTaxPercent(fullInvoice),
           status: fullInvoice.status === 'paid' ? 'Paid' : fullInvoice.status === 'partially_paid' ? 'Partial' : 'Unpaid',
           notes: fullInvoice.notes || '',
           items: (fullInvoice.items && Array.isArray(fullInvoice.items) && fullInvoice.items.length > 0) 
@@ -731,8 +785,8 @@ const Invoices = () => {
           customer_mobile: fullInvoice.customer?.mobile || fullInvoice.customer_mobile || '',
           invoice_date: fullInvoice.invoice_date ? new Date(fullInvoice.invoice_date).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
           due_date: fullInvoice.due_date ? new Date(fullInvoice.due_date).toISOString().split('T')[0] : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-          discount_amount: fullInvoice.discount_amount || 0,
-          tax_amount: fullInvoice.tax_amount || 0,
+          discount_percent: invoiceDiscountPercent(fullInvoice),
+          tax_percent: invoiceTaxPercent(fullInvoice),
           status: fullInvoice.status === 'paid' ? 'Paid' : fullInvoice.status === 'partially_paid' ? 'Partial' : 'Unpaid',
           notes: fullInvoice.notes || '',
           items: (fullInvoice.items && Array.isArray(fullInvoice.items) && fullInvoice.items.length > 0) 
@@ -1746,18 +1800,30 @@ const Invoices = () => {
                 </div>
                 <div className="p-6">
                   {/* Field Headers */}
-                  <div className="grid grid-cols-4 gap-4 mb-4 p-3 bg-slate-50 dark:bg-slate-700 rounded-lg">
+                  <div className="hidden md:grid md:grid-cols-4 gap-4 mb-4 p-3 bg-slate-50 dark:bg-slate-700 rounded-lg">
                     <div className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Item Description</div>
                     <div className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Quantity</div>
-                    <div className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Unit Price (PKR)</div>
+                    <div className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider min-w-0">Unit Price (PKR)</div>
                     <div className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Total (PKR)</div>
                   </div>
-                
+
                 {formData.items.map((item, index) => (
-                  <div key={index} className="grid grid-cols-4 gap-4 mb-4 p-4 bg-white dark:bg-slate-700 rounded-lg border border-slate-200 dark:border-slate-600">
-                    <div>
-                      <input
-                        type="text"
+                  <div key={index} className="relative grid grid-cols-1 md:grid-cols-4 gap-4 mb-4 p-4 pr-10 bg-white dark:bg-slate-700 rounded-lg border border-slate-200 dark:border-slate-600">
+                    {formData.items.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const newItems = formData.items.filter((_, i) => i !== index);
+                          setFormData({ ...formData, items: newItems });
+                        }}
+                        className="absolute top-3 right-3 p-1.5 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                        title="Remove this item"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    )}
+                    <div className="min-w-0">
+                      <textarea
                         value={item.description}
                         onChange={(e) => {
                           const newItems = [...formData.items];
@@ -1765,11 +1831,12 @@ const Invoices = () => {
                           setFormData({ ...formData, items: newItems });
                         }}
                         placeholder="e.g., Printing Services, Design Work"
-                        className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                        rows={2}
+                        className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 resize-y"
                       />
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Describe product or service</p>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <input
                         type="number"
                         value={item.quantity}
@@ -1781,11 +1848,11 @@ const Invoices = () => {
                         placeholder="1"
                         min="0"
                         step="0.01"
-                        className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                        className="w-full min-w-0 px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
                       />
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Number of units</p>
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <input
                         type="number"
                         value={item.unit_price}
@@ -1797,19 +1864,19 @@ const Invoices = () => {
                         placeholder="0.00"
                         min="0"
                         step="0.01"
-                        className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                        className="w-full min-w-0 px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
                       />
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Price per unit in PKR</p>
                     </div>
-                    <div>
-                      <div className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-gradient-to-r from-amber-50 to-orange-50 dark:from-slate-700 dark:to-slate-600 text-slate-900 dark:text-white">
-                        <p className="font-bold text-lg">{formatPKR(calculateItemTotal(item))}</p>
+                    <div className="min-w-0">
+                      <div className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-gradient-to-r from-amber-50 to-orange-50 dark:from-slate-700 dark:to-slate-600 text-slate-900 dark:text-white overflow-hidden">
+                        <p className="font-bold text-lg truncate">{formatPKR(calculateItemTotal(item))}</p>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Calculated total</p>
                     </div>
                   </div>
                 ))}
-                
+
                   <button
                     type="button"
                     onClick={() => setFormData({
@@ -1835,34 +1902,42 @@ const Invoices = () => {
                   <div className="grid grid-cols-2 gap-6">
                     <div>
                       <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                        Discount Amount (PKR)
+                        Discount (%)
                       </label>
                       <input
                         type="number"
-                        value={formData.discount_amount}
-                        onChange={(e) => setFormData({ ...formData, discount_amount: parseFloat(e.target.value) || 0 })}
-                        placeholder="0.00"
+                        value={formData.discount_percent}
+                        onChange={(e) => {
+                          const val = Math.min(100, Math.max(0, parseFloat(e.target.value) || 0));
+                          setFormData({ ...formData, discount_percent: val });
+                        }}
+                        placeholder="0"
                         min="0"
+                        max="100"
                         step="0.01"
                         className="w-full px-4 py-3 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm"
                       />
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Optional discount amount</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Optional, 0-100%. Amount: {formatPKR(calculateDiscountAmount())}</p>
                     </div>
-                    
+
                     <div>
                       <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                        Tax Amount (PKR)
+                        Tax (%)
                       </label>
                       <input
                         type="number"
-                        value={formData.tax_amount}
-                        onChange={(e) => setFormData({ ...formData, tax_amount: parseFloat(e.target.value) || 0 })}
-                        placeholder="0.00"
+                        value={formData.tax_percent}
+                        onChange={(e) => {
+                          const val = Math.min(100, Math.max(0, parseFloat(e.target.value) || 0));
+                          setFormData({ ...formData, tax_percent: val });
+                        }}
+                        placeholder="0"
                         min="0"
+                        max="100"
                         step="0.01"
                         className="w-full px-4 py-3 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm"
                       />
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Optional tax amount</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Optional, 0-100%. Amount: {formatPKR(calculateTaxAmount())}</p>
                     </div>
                   </div>
 
@@ -1893,15 +1968,14 @@ const Invoices = () => {
                       <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                         Status
                       </label>
-                      <select
-                        value={formData.status}
-                        onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                        className="w-full px-4 py-3 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm"
-                      >
-                        <option value="Unpaid">Unpaid</option>
-                        <option value="Partial">Partial</option>
-                        <option value="Paid">Paid</option>
-                      </select>
+                      <div className="w-full px-4 py-3 border border-slate-300 dark:border-slate-600 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white">
+                        {selectedInvoice && selectedInvoice.id
+                          ? (selectedInvoice.status === 'paid' ? 'Paid' : selectedInvoice.status === 'partially_paid' ? 'Partial' : 'Unpaid')
+                          : 'Unpaid'}
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        Updates automatically when a payment is recorded via "Record Payment" on the invoice list.
+                      </p>
                     </div>
 
                     <div>
@@ -1931,7 +2005,7 @@ const Invoices = () => {
               <Button
                 variant="primary"
                 onClick={handleAddInvoice}
-                disabled={(formData.invoice_type === 'business' && !formData.customer_id) || ((formData.invoice_type === 'walk-through' || formData.invoice_type === 'temporary') && (!formData.customer_name || !formData.customer_mobile)) || formData.items.some(item => !item.description)}
+                disabled={(formData.invoice_type === 'business' && !formData.customer_id) || ((formData.invoice_type === 'walk-through' || formData.invoice_type === 'temporary') && (!formData.customer_name || !formData.customer_mobile)) || !formData.items.some(item => (item.description || '').trim() !== '' && Number(item.quantity) > 0)}
               >
                 {selectedInvoice && selectedInvoice.id ? 'Update Invoice' : 'Create Invoice'}
               </Button>
@@ -2195,6 +2269,46 @@ const Invoices = () => {
                 </div>
               </div>
               
+              {/* Payment History */}
+              <div className="mb-6">
+                <h3 className="font-semibold text-gray-900 dark:text-white mb-3 flex items-center">
+                  <CreditCard size={16} className="mr-2" />
+                  Payment History ({invoicePayments.length})
+                </h3>
+                <div className="bg-gray-50 dark:bg-slate-700 rounded-lg overflow-hidden">
+                  <table className="w-full text-xs">
+                    <thead className="bg-gray-200 dark:bg-slate-600">
+                      <tr>
+                        <th className="text-left p-3 font-semibold">Date</th>
+                        <th className="text-right p-3 font-semibold">Amount</th>
+                        <th className="text-left p-3 font-semibold">Method</th>
+                        <th className="text-left p-3 font-semibold">Reference / Notes</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {invoicePayments.length > 0 ? (
+                        invoicePayments.map((p) => (
+                          <tr key={p.id} className="border-t border-gray-200 dark:border-slate-600">
+                            <td className="p-3">{p.paymentDate ? new Date(p.paymentDate).toLocaleDateString() : 'N/A'}</td>
+                            <td className="p-3 text-right font-semibold text-green-600">{formatPKR(p.amount || 0)}</td>
+                            <td className="p-3 capitalize">{(p.paymentMethod || '').replace('_', ' ') || 'N/A'}</td>
+                            <td className="p-3 text-gray-600 dark:text-gray-400">
+                              {[p.referenceNumber, p.notes].filter(Boolean).join(' - ') || '-'}
+                            </td>
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                          <td colSpan="4" className="p-4 text-center text-gray-500 dark:text-gray-400">
+                            No payments recorded yet
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
               {/* Dates */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
                 <div className="bg-gray-50 dark:bg-slate-700 rounded-lg p-3 text-center">

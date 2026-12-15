@@ -18,6 +18,16 @@ const loadPartnerOptions = async () => {
   return (res.data || []).map((p) => ({ value: p.id, label: p.name }));
 };
 
+// New purchases should default to active vendors only - an inactive vendor's
+// past purchases stay visible (unaffected), this only keeps them out of the
+// selector when creating a new one.
+const loadActivePartnerOptions = async () => {
+  const res = await partnerService.getAll({ limit: 500 });
+  return (res.data || [])
+    .filter((p) => p.status !== 'inactive')
+    .map((p) => ({ value: p.id, label: p.name }));
+};
+
 const loadMaterialOptions = async () => {
   const res = await materialService.getAll({ limit: 500 });
   return (res.data || []).map((m) => ({ value: m.id, label: `${m.name} (${m.material_code})` }));
@@ -77,7 +87,7 @@ const TABS = [
     ],
     fields: [
       { name: 'name', label: 'Name', type: 'text', required: true },
-      { name: 'sort_order', label: 'Sort Order', type: 'number', default: 0 },
+      { name: 'sort_order', label: 'Sort Order', type: 'number', integer: true, default: 0 },
       { name: 'cost_rate', label: 'Cost Rate (PKR per unit processed)', type: 'number', default: 0 },
       { name: 'requires_die', label: 'Requires a die', type: 'checkbox' },
       { name: 'is_active', label: 'Active', type: 'checkbox', default: true }
@@ -95,7 +105,7 @@ const TABS = [
     ],
     fields: [
       { name: 'die_number', label: 'Die Number', type: 'text', required: true },
-      { name: 'die_type', label: 'Type', type: 'text' },
+      { name: 'die_type', label: 'Type', type: 'text', required: true },
       { name: 'status', label: 'Status', type: 'select', options: [{ value: 'active', label: 'Active' }, { value: 'retired', label: 'Retired' }], default: 'active' },
       { name: 'notes', label: 'Notes', type: 'textarea' }
     ]
@@ -109,6 +119,7 @@ const TABS = [
       { key: 'name', label: 'Name' },
       { key: 'partner_type', label: 'Type' },
       { key: 'phone', label: 'Phone' },
+      { key: 'opening_balance', label: 'Opening Balance', render: (i) => `PKR ${Number(i.opening_balance || 0).toLocaleString()}` },
       { key: 'status', label: 'Status' }
     ],
     fields: [
@@ -138,7 +149,10 @@ const TABS = [
       { key: 'category', label: 'Category' },
       { key: 'gsm', label: 'GSM' },
       { key: 'size', label: 'Size' },
-      { key: 'current_stock', label: 'Stock' }
+      { key: 'unit', label: 'Unit' },
+      { key: 'current_stock', label: 'Stock' },
+      { key: 'reorder_level', label: 'Reorder Level' },
+      { key: 'status', label: 'Status' }
     ],
     fields: [
       { name: 'name', label: 'Name', type: 'text', required: true },
@@ -175,7 +189,7 @@ const TABS = [
       { key: 'purchase_date', label: 'Date', render: (i) => new Date(i.purchase_date).toLocaleDateString() }
     ],
     fields: [
-      { name: 'partner_id', label: 'Vendor', type: 'asyncSelect', required: true, numeric: true, placeholder: 'Select vendor', optionsLoader: loadPartnerOptions },
+      { name: 'partner_id', label: 'Vendor', type: 'asyncSelect', required: true, numeric: true, placeholder: 'Select vendor', optionsLoader: loadActivePartnerOptions },
       { name: 'material_id', label: 'Material', type: 'asyncSelect', required: true, numeric: true, placeholder: 'Select material', optionsLoader: loadMaterialOptions },
       { name: 'quantity', label: 'Quantity', type: 'number', required: true },
       { name: 'rate', label: 'Rate (per unit)', type: 'number', default: 0 },

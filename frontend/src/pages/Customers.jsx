@@ -113,6 +113,7 @@ const Customers = () => {
       console.log('Creating customer with data:', cleanFormData);
       const response = await customerService.create(cleanFormData);
       console.log('Create customer response:', response);
+      const newCustomer = response?.data;
       setShowAddModal(false);
       setFormData({
         customer_type: 'business',
@@ -124,6 +125,10 @@ const Customers = () => {
         status: 'active'
       });
       fetchCustomers();
+
+      if (newCustomer?.id && window.confirm('Customer created. Create a job for this customer now?')) {
+        openCreateJobForCustomer(newCustomer);
+      }
     } catch (error) {
       console.error('Failed to add customer:', error);
       console.error('Error details:', error.response?.data);
@@ -403,6 +408,20 @@ const Customers = () => {
     });
   };
 
+  const openCreateJobForCustomer = (customer) => {
+    navigate('/jobs', {
+      state: {
+        createJobForCustomer: {
+          id: customer.id,
+          customer_type: customer.customer_type,
+          name: customer.name,
+          mobile: customer.mobile,
+          business_name: customer.business_name
+        }
+      }
+    });
+  };
+
   const confirmDeleteCustomer = async () => {
     try {
       const deleteWithInvoices = document.getElementById('deleteWithInvoices')?.checked;
@@ -571,6 +590,9 @@ const Customers = () => {
                             </button>
                           }
                         >
+                          <DropdownItem onClick={() => openCreateJobForCustomer(customer)}>
+                            Create Job
+                          </DropdownItem>
                           <DropdownItem onClick={() => openCreateInvoiceForCustomer(customer)}>
                             Create Invoice
                           </DropdownItem>

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { Plus, Search, Factory, Clock, CheckCircle, PauseCircle, XCircle, Loader2, ChevronRight, X } from 'lucide-react';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
@@ -104,6 +104,7 @@ const CustomerPicker = ({ value, onChange }) => {
 
 const Jobs = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -113,7 +114,10 @@ const Jobs = () => {
   const [creating, setCreating] = useState(false);
   const [formData, setFormData] = useState({
     customer: null,
+    title: '',
     description: '',
+    quantity: '',
+    specifications: '',
     job_date: new Date().toISOString().split('T')[0],
     due_date: '',
     notes: ''
@@ -126,6 +130,18 @@ const Jobs = () => {
     }, 300);
     return () => clearTimeout(timeoutId);
   }, [searchTerm, statusFilter]);
+
+  // Arriving from Customers (Create Job / just-created customer) - pre-fill
+  // the customer and open the New Job form directly.
+  useEffect(() => {
+    const payload = location?.state?.createJobForCustomer;
+    if (payload) {
+      setFormData((prev) => ({ ...prev, customer: payload }));
+      setShowAddModal(true);
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location?.state]);
 
   const fetchJobs = async () => {
     try {
@@ -145,7 +161,10 @@ const Jobs = () => {
   const resetForm = () => {
     setFormData({
       customer: null,
+      title: '',
       description: '',
+      quantity: '',
+      specifications: '',
       job_date: new Date().toISOString().split('T')[0],
       due_date: '',
       notes: ''
@@ -159,11 +178,18 @@ const Jobs = () => {
         setFormError('Please select a customer');
         return;
       }
+      if (!formData.title.trim()) {
+        setFormError('Please enter a job title');
+        return;
+      }
       setCreating(true);
       setFormError('');
       await jobService.create({
         customer_id: formData.customer.id,
+        title: formData.title.trim(),
         description: formData.description || undefined,
+        quantity: formData.quantity !== '' ? Number(formData.quantity) : undefined,
+        specifications: formData.specifications || undefined,
         job_date: formData.job_date,
         due_date: formData.due_date || null,
         notes: formData.notes || undefined
@@ -255,8 +281,8 @@ const Jobs = () => {
             <thead className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
               <tr>
                 <th className="table-header text-left">Job #</th>
+                <th className="table-header text-left">Job Title</th>
                 <th className="table-header text-left">Customer</th>
-                <th className="table-header text-left">Description</th>
                 <th className="table-header text-left">Job Date</th>
                 <th className="table-header text-left">Due Date</th>
                 <th className="table-header text-left">Status</th>
@@ -293,11 +319,11 @@ const Jobs = () => {
                       onClick={() => navigate(`/jobs/${job.id}`)}
                     >
                       <td className="table-cell font-medium text-slate-900 dark:text-white">{job.job_number}</td>
+                      <td className="table-cell text-slate-900 dark:text-white max-w-xs truncate">
+                        {job.title || job.description || '-'}
+                      </td>
                       <td className="table-cell text-slate-600 dark:text-slate-400">
                         {job.customer_name || job.business_name || `Customer #${job.customer_id}`}
-                      </td>
-                      <td className="table-cell text-slate-600 dark:text-slate-400 max-w-xs truncate">
-                        {job.description || '-'}
                       </td>
                       <td className="table-cell text-slate-600 dark:text-slate-400">{formatDate(job.job_date)}</td>
                       <td className="table-cell text-slate-600 dark:text-slate-400">{formatDate(job.due_date)}</td>
@@ -336,17 +362,50 @@ const Jobs = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Description</label>
-            <textarea
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              placeholder="e.g., 5000 brochures, A5, gloss lamination"
-              rows={3}
-              className="w-full resize-none rounded-xl border border-slate-200 bg-white py-2.5 px-3 text-sm text-slate-900 shadow-sm transition focus:border-transparent focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Job Title <span className="text-red-500">*</span>
+            </label>
+            <Input
+              value={formData.title}
+              onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+              placeholder="e.g., Brochure Printing - ABC Corp"
             />
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Description</label>
+              <textarea
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                placeholder="e.g., A5, gloss lamination"
+                rows={3}
+                className="w-full resize-none rounded-xl border border-slate-200 bg-white py-2.5 px-3 text-sm text-slate-900 shadow-sm transition focus:border-transparent focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Specifications</label>
+              <textarea
+                value={formData.specifications}
+                onChange={(e) => setFormData({ ...formData, specifications: e.target.value })}
+                placeholder="e.g., 300gsm art card, CMYK, UV coating"
+                rows={3}
+                className="w-full resize-none rounded-xl border border-slate-200 bg-white py-2.5 px-3 text-sm text-slate-900 shadow-sm transition focus:border-transparent focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Order Quantity</label>
+              <Input
+                type="number"
+                min="0"
+                value={formData.quantity}
+                onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
+                placeholder="e.g., 5000"
+              />
+            </div>
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Job Date</label>
               <Input

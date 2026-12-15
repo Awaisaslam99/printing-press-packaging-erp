@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Plus, Edit2, Trash2 } from 'lucide-react';
+import { Plus, Edit2, Trash2, Eye } from 'lucide-react';
 import Button from './ui/Button';
 import Input from './ui/Input';
 import Modal from './ui/Modal';
@@ -52,11 +52,25 @@ const renderField = (field, value, onChange, dynamicOptions) => {
   return (
     <Input
       type={field.type === 'number' || field.type === 'date' ? field.type : 'text'}
+      step={field.type === 'number' ? (field.integer ? '1' : 'any') : undefined}
       value={value ?? ''}
       onChange={(e) => onChange(e.target.value)}
       placeholder={field.placeholder}
     />
   );
+};
+
+// Render a field's saved value for the read-only View modal.
+const formatFieldValue = (field, value, dynamicOptions) => {
+  if (field.type === 'checkbox') return value ? 'Yes' : 'No';
+  if (value === null || value === undefined || value === '') return '-';
+  if (field.type === 'select' || field.type === 'asyncSelect') {
+    const options = field.type === 'asyncSelect' ? (dynamicOptions?.[field.name] || []) : field.options;
+    const match = options?.find((opt) => String(opt.value) === String(value));
+    return match ? match.label : value;
+  }
+  if (field.type === 'date') return new Date(value).toLocaleDateString();
+  return String(value);
 };
 
 const EntityManager = ({ title, service, fields, columns }) => {
@@ -69,6 +83,7 @@ const EntityManager = ({ title, service, fields, columns }) => {
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [dynamicOptions, setDynamicOptions] = useState({});
+  const [viewing, setViewing] = useState(null);
 
   useEffect(() => {
     const asyncFields = fields.filter((f) => f.type === 'asyncSelect' && f.optionsLoader);
@@ -119,7 +134,9 @@ const EntityManager = ({ title, service, fields, columns }) => {
       setError('');
       const payload = { ...form };
       fields.forEach((f) => {
-        if (f.type === 'number' && payload[f.name] !== '') payload[f.name] = Number(payload[f.name]);
+        if (f.type === 'number' && payload[f.name] !== '') {
+          payload[f.name] = f.integer ? parseInt(payload[f.name], 10) : Number(payload[f.name]);
+        }
       });
       if (editing) {
         await service.update(editing.id, payload);
@@ -202,6 +219,9 @@ const EntityManager = ({ title, service, fields, columns }) => {
                     ))}
                     <td className="table-cell text-center">
                       <div className="flex items-center justify-center gap-2">
+                        <button onClick={() => setViewing(item)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg" title="View">
+                          <Eye size={16} className="text-slate-600 dark:text-slate-400" />
+                        </button>
                         <button onClick={() => openEdit(item)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg" title="Edit">
                           <Edit2 size={16} className="text-blue-600 dark:text-blue-400" />
                         </button>
@@ -235,6 +255,22 @@ const EntityManager = ({ title, service, fields, columns }) => {
             <Button variant="primary" onClick={handleSave} disabled={saving} className="w-full sm:w-auto">
               {saving ? 'Saving...' : editing ? 'Update' : 'Create'}
             </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal isOpen={!!viewing} onClose={() => setViewing(null)} title={`View ${title.replace(/s$/, '')}`}>
+        <div className="space-y-3">
+          {viewing && fields.map((f) => (
+            <div key={f.name} className="flex flex-col gap-0.5">
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{f.label}</span>
+              <span className="text-sm text-slate-900 dark:text-white whitespace-pre-wrap">
+                {formatFieldValue(f, viewing[f.name], dynamicOptions)}
+              </span>
+            </div>
+          ))}
+          <div className="flex justify-end gap-3 pt-2 border-t border-slate-200 dark:border-slate-700">
+            <Button variant="secondary" onClick={() => setViewing(null)}>Close</Button>
           </div>
         </div>
       </Modal>
