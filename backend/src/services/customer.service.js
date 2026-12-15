@@ -231,6 +231,12 @@ export class CustomerService {
       total_due: Number(customer.total_due || 0),
       total_paid: Number(customer.total_paid || 0),
       total_invoiced: Number(customer.total_invoiced || 0),
+      ledger_debits: Number(customer.ledger_debits || 0),
+      ledger_credits: Number(customer.ledger_credits || 0),
+      net_due: Math.max(
+        Number(customer.total_due || 0) + Number(customer.ledger_debits || 0) - Number(customer.ledger_credits || 0) - Number(customer.advance_balance || 0),
+        0
+      ),
       created_at: customer.created_at,
       updated_at: customer.updated_at
     };

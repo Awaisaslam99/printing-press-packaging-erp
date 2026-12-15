@@ -5,6 +5,11 @@ export class OperatorRepository extends BaseRepository {
     super('operators');
   }
 
+  // Newest operators first by default - see MachineRepository.findAll.
+  findAll(options = {}) {
+    return super.findAll({ orderBy: 'id', orderDir: 'DESC', ...options });
+  }
+
   findActive(options = {}) {
     const { limit = 500, offset = 0 } = options;
     const query = `

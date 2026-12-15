@@ -5,6 +5,11 @@ export class OperationRepository extends BaseRepository {
     super('operations');
   }
 
+  // Newest operations first by default - see MachineRepository.findAll.
+  findAll(options = {}) {
+    return super.findAll({ orderBy: 'id', orderDir: 'DESC', ...options });
+  }
+
   findActive() {
     const query = `
       SELECT * FROM operations

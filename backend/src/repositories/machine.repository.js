@@ -5,6 +5,12 @@ export class MachineRepository extends BaseRepository {
     super('machines');
   }
 
+  // Newest machines first by default - the base repository's own default
+  // (id ASC) buries new records at the bottom of the Production Setup list.
+  findAll(options = {}) {
+    return super.findAll({ orderBy: 'id', orderDir: 'DESC', ...options });
+  }
+
   findActive(options = {}) {
     const { limit = 500, offset = 0 } = options;
     const query = `

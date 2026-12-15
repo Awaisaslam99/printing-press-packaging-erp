@@ -182,7 +182,7 @@ export const operationSchemas = {
 export const dieSchemas = {
   create: Joi.object({
     die_number: Joi.string().max(100).required(),
-    die_type: Joi.string().max(100).allow('', null).optional(),
+    die_type: Joi.string().max(100).required(),
     status: Joi.string().valid('active', 'retired').optional(),
     notes: Joi.string().allow('', null).optional()
   }),
@@ -245,7 +245,10 @@ export const materialSchemas = {
 export const jobSchemas = {
   create: Joi.object({
     customer_id: Joi.number().integer().required(),
+    title: Joi.string().max(255).required(),
     description: Joi.string().allow('', null).optional(),
+    quantity: Joi.number().min(0).allow(null).optional(),
+    specifications: Joi.string().allow('', null).optional(),
     status: Joi.string().valid('pending', 'in_progress', 'done', 'on_hold', 'cancelled').optional(),
     job_date: Joi.date().optional(),
     due_date: Joi.date().allow(null).optional(),
@@ -254,7 +257,10 @@ export const jobSchemas = {
 
   update: Joi.object({
     customer_id: Joi.number().integer().optional(),
+    title: Joi.string().max(255).optional(),
     description: Joi.string().allow('', null).optional(),
+    quantity: Joi.number().min(0).allow(null).optional(),
+    specifications: Joi.string().allow('', null).optional(),
     invoice_id: Joi.number().integer().allow(null).optional(),
     status: Joi.string().valid('pending', 'in_progress', 'done', 'on_hold', 'cancelled').optional(),
     job_date: Joi.date().optional(),
@@ -300,7 +306,8 @@ export const materialPurchaseSchemas = {
     quantity: Joi.number().positive().required(),
     rate: Joi.number().min(0).optional(),
     purchase_date: Joi.date().required(),
-    notes: Joi.string().allow('', null).optional()
+    notes: Joi.string().allow('', null).optional(),
+    allowInactivePartner: Joi.boolean().optional()
   }),
 
   update: Joi.object({

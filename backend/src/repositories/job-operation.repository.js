@@ -9,10 +9,14 @@ export class JobOperationRepository extends BaseRepository {
   // sort_order (Printing before Lamination before Die Cutting, etc.), then by
   // when each entry was actually logged.
   findByJob(jobId) {
+    // operation_name/cost_rate prefer the snapshot taken when this row was
+    // logged (see migration 016) over the live operations join, so editing
+    // the master Operation later never rewrites this job's history.
     const query = `
       SELECT
         jo.*,
-        o.name as operation_name,
+        COALESCE(jo.operation_name_snapshot, o.name) as operation_name,
+        COALESCE(jo.cost_rate_snapshot, o.cost_rate) as cost_rate,
         o.sort_order as operation_sort_order,
         op.name as operator_name,
         m.name as machine_name,

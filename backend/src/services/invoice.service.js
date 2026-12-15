@@ -161,10 +161,15 @@ export class InvoiceService {
         discount_amount: discountAmount,
         tax_amount: taxAmount,
         total_amount: grandTotal,
-        amount_paid: data.status === 'Paid' ? grandTotal : 0,
-        amount_due: data.status === 'Paid' ? 0 : grandTotal,
+        // amount_paid/payment_status must never be set from a client-supplied
+        // status label - a "Paid"/"Partial" invoice must be backed by a real
+        // payment record (see PaymentService.recordPayment), never faked at
+        // creation time. Every new invoice starts unpaid; the advance-balance
+        // auto-apply block below is the only thing allowed to change that.
+        amount_paid: 0,
+        amount_due: grandTotal,
         status: 'draft',
-        payment_status: data.status === 'Paid' ? 'paid' : data.status === 'Partial' ? 'partially_paid' : 'unpaid',
+        payment_status: 'unpaid',
         notes: data.notes || null,
         created_by: userId
       });

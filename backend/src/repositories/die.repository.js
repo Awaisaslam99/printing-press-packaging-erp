@@ -5,6 +5,11 @@ export class DieRepository extends BaseRepository {
     super('dies');
   }
 
+  // Newest dies first by default - see MachineRepository.findAll.
+  findAll(options = {}) {
+    return super.findAll({ orderBy: 'id', orderDir: 'DESC', ...options });
+  }
+
   findByNumber(dieNumber) {
     const query = 'SELECT * FROM dies WHERE die_number = ? AND deleted_at IS NULL';
     return this.db.prepare(query).get(dieNumber);

@@ -514,8 +514,14 @@ export class ReportsService {
     `).get(jobId);
     const outsourcedCharges = Number(outsourcedRow?.total || 0);
 
+    // Use the snapshot taken when each operation was logged (migration 016),
+    // not the live operations table, so a later edit to the master
+    // Operation's rate never changes a past job's cost.
     const operationLines = await this.db.prepare(`
-      SELECT o.name as operation_name, jo.quantity_processed, o.cost_rate
+      SELECT
+        COALESCE(jo.operation_name_snapshot, o.name) as operation_name,
+        jo.quantity_processed,
+        COALESCE(jo.cost_rate_snapshot, o.cost_rate) as cost_rate
       FROM job_operations jo
       JOIN operations o ON o.id = jo.operation_id
       WHERE jo.job_id = ? AND jo.deleted_at IS NULL

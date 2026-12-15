@@ -27,9 +27,9 @@ export class JobRepository extends BaseRepository {
     }
 
     if (term) {
-      conditions.push('(j.job_number LIKE ? OR c.name LIKE ? OR c.business_name LIKE ?)');
+      conditions.push('(j.job_number LIKE ? OR j.title LIKE ? OR c.name LIKE ? OR c.business_name LIKE ?)');
       const likeTerm = `%${term}%`;
-      params.push(likeTerm, likeTerm, likeTerm);
+      params.push(likeTerm, likeTerm, likeTerm, likeTerm);
     }
 
     const query = `

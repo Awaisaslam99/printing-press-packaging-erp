@@ -31,6 +31,12 @@ export class MaterialPurchaseService {
 
     const partner = await this.partnerRepository.findById(data.partner_id);
     if (!partner) throw new NotFoundError('Partner');
+    // An inactive vendor shouldn't be selectable for a *new* purchase by
+    // accident - historical purchases already linked to them are untouched,
+    // this only blocks creating a new one unless explicitly overridden.
+    if (partner.status === 'inactive' && !data.allowInactivePartner) {
+      throw new ValidationError('This vendor is inactive. Reactivate the vendor or confirm the override to purchase from them anyway.');
+    }
 
     const material = await this.materialRepository.findById(data.material_id);
     if (!material) throw new NotFoundError('Material');

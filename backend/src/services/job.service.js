@@ -25,6 +25,9 @@ export class JobService {
     if (!data || !data.customer_id) {
       throw new ValidationError('Customer is required to create a job');
     }
+    if (!data.title || !data.title.trim()) {
+      throw new ValidationError('Job title is required');
+    }
 
     const customer = await this.customerRepository.findById(data.customer_id);
     if (!customer) {
@@ -36,7 +39,10 @@ export class JobService {
     const job = await this.jobRepository.create({
       job_number: jobNumber,
       customer_id: data.customer_id,
+      title: data.title.trim(),
       description: data.description || null,
+      quantity: data.quantity !== undefined && data.quantity !== null && data.quantity !== '' ? Number(data.quantity) : null,
+      specifications: data.specifications || null,
       status: data.status || 'pending',
       job_date: data.job_date || new Date().toISOString().slice(0, 10),
       due_date: data.due_date || null,
@@ -103,6 +109,7 @@ export class JobService {
         id: r.id,
         operation_id: r.operation_id,
         operation_name: r.operation_name,
+        cost_rate: Number(r.cost_rate || 0),
         operator_id: r.operator_id,
         operator_name: r.operator_name,
         machine_id: r.machine_id,
@@ -145,7 +152,10 @@ export class JobService {
 
     const updateData = {};
     if (data.customer_id !== undefined) updateData.customer_id = data.customer_id;
+    if (data.title !== undefined) updateData.title = data.title;
     if (data.description !== undefined) updateData.description = data.description;
+    if (data.quantity !== undefined) updateData.quantity = data.quantity !== null && data.quantity !== '' ? Number(data.quantity) : null;
+    if (data.specifications !== undefined) updateData.specifications = data.specifications;
     if (data.invoice_id !== undefined) updateData.invoice_id = data.invoice_id;
     if (data.status !== undefined) updateData.status = data.status;
     if (data.job_date !== undefined) updateData.job_date = data.job_date;
@@ -207,6 +217,11 @@ export class JobService {
     const jobOperation = await this.jobOperationRepository.create({
       job_id: jobId,
       operation_id: data.operation_id,
+      // Snapshot the operation's name/cost_rate as they stand right now, so
+      // a later edit to the master Operation record can never rewrite this
+      // job's historical record or cost (see migration 016).
+      operation_name_snapshot: operation.name,
+      cost_rate_snapshot: Number(operation.cost_rate || 0),
       operator_id: data.operator_id || null,
       machine_id: data.machine_id || null,
       die_id: data.die_id || null,
@@ -261,7 +276,10 @@ export class JobService {
       id: job.id,
       job_number: job.job_number,
       customer_id: job.customer_id,
+      title: job.title,
       description: job.description,
+      quantity: job.quantity !== null && job.quantity !== undefined ? Number(job.quantity) : null,
+      specifications: job.specifications,
       invoice_id: job.invoice_id,
       status: job.status,
       job_date: job.job_date,

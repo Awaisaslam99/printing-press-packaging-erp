@@ -8,16 +8,30 @@ export class CustomerRepository extends BaseRepository {
   // Override findAll to support optional search filtering, includes invoice balance totals
   async findAll(options = {}) {
     try {
-      const { limit = 20, offset = 0, orderBy = 'c.id', orderDir = 'ASC', search = '' } = options;
+      const { limit = 20, offset = 0, orderBy = 'c.id', orderDir = 'DESC', search = '' } = options;
       const searchTerm = search ? `%${search}%` : null;
 
       // Base query with invoice totals joined
+      // ledger_debits/ledger_credits are manual customer_ledger_entries
+      // (corrections/write-offs, not real invoices or payments - see
+      // LedgerEntryService) and must be folded into the same balance callers
+      // see everywhere else (reports.service.js's getCustomerLedger uses the
+      // same debit-increases/credit-decreases rule), or a ledger adjustment
+      // never shows up in the customer/payment-screen "amount due".
       const selectClause = `
-        SELECT 
+        SELECT
           c.*,
           COALESCE(SUM(CASE WHEN i.payment_status != 'paid' AND i.deleted_at IS NULL THEN i.amount_due ELSE 0 END), 0) as total_due,
           COALESCE(SUM(CASE WHEN i.deleted_at IS NULL THEN i.amount_paid ELSE 0 END), 0) as total_paid,
-          COALESCE(SUM(CASE WHEN i.deleted_at IS NULL THEN i.total_amount ELSE 0 END), 0) as total_invoiced
+          COALESCE(SUM(CASE WHEN i.deleted_at IS NULL THEN i.total_amount ELSE 0 END), 0) as total_invoiced,
+          COALESCE((
+            SELECT SUM(amount) FROM customer_ledger_entries
+            WHERE customer_id = c.id AND entry_type = 'debit' AND deleted_at IS NULL
+          ), 0) as ledger_debits,
+          COALESCE((
+            SELECT SUM(amount) FROM customer_ledger_entries
+            WHERE customer_id = c.id AND entry_type = 'credit' AND deleted_at IS NULL
+          ), 0) as ledger_credits
         FROM customers c
         LEFT JOIN invoices i ON c.id = i.customer_id AND i.deleted_at IS NULL
       `;
@@ -159,9 +173,11 @@ export class CustomerRepository extends BaseRepository {
 
   getCustomerSummary(customerId) {
     // total_due is the raw sum of unpaid invoices' amount_due, unchanged -
-    // net_due additionally nets out the customer's unapplied advance_balance,
-    // so callers get the figure that actually reflects what the customer
-    // still owes after their existing credit is accounted for.
+    // net_due additionally nets out the customer's unapplied advance_balance
+    // AND manual ledger debits/credits (corrections/write-offs that aren't a
+    // real invoice or payment - see LedgerEntryService), using the same
+    // debit-increases/credit-decreases rule as reports.service.js's
+    // getCustomerLedger, so every screen agrees on one balance.
     const query = `
       SELECT
         c.id,
@@ -178,7 +194,21 @@ export class CustomerRepository extends BaseRepository {
         SUM(i.total_amount) as total_invoiced,
         SUM(i.amount_paid) as total_paid,
         SUM(i.amount_due) as total_due,
-        MAX(COALESCE(SUM(i.amount_due), 0) - COALESCE(c.advance_balance, 0), 0) as net_due
+        COALESCE((
+          SELECT SUM(amount) FROM customer_ledger_entries
+          WHERE customer_id = c.id AND entry_type = 'debit' AND deleted_at IS NULL
+        ), 0) as ledger_debits,
+        COALESCE((
+          SELECT SUM(amount) FROM customer_ledger_entries
+          WHERE customer_id = c.id AND entry_type = 'credit' AND deleted_at IS NULL
+        ), 0) as ledger_credits,
+        MAX(
+          COALESCE(SUM(i.amount_due), 0)
+          + COALESCE((SELECT SUM(amount) FROM customer_ledger_entries WHERE customer_id = c.id AND entry_type = 'debit' AND deleted_at IS NULL), 0)
+          - COALESCE((SELECT SUM(amount) FROM customer_ledger_entries WHERE customer_id = c.id AND entry_type = 'credit' AND deleted_at IS NULL), 0)
+          - COALESCE(c.advance_balance, 0),
+          0
+        ) as net_due
       FROM customers c
       LEFT JOIN invoices i ON c.id = i.customer_id AND i.deleted_at IS NULL
       WHERE c.id = ? AND c.deleted_at IS NULL
