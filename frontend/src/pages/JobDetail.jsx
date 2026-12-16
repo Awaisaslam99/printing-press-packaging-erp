@@ -95,6 +95,11 @@ const JobDetail = () => {
   const [showStatusModal, setShowStatusModal] = useState(false);
   const [jobStatus, setJobStatus] = useState('pending');
   const [savingStatus, setSavingStatus] = useState(false);
+  const [statusError, setStatusError] = useState('');
+
+  const [showOperationsModal, setShowOperationsModal] = useState(false);
+  const [requiredOpIds, setRequiredOpIds] = useState([]);
+  const [savingOperations, setSavingOperations] = useState(false);
 
   const [deleteOpTarget, setDeleteOpTarget] = useState(null);
 
@@ -380,13 +385,37 @@ const JobDetail = () => {
   const handleUpdateJobStatus = async () => {
     try {
       setSavingStatus(true);
+      setStatusError('');
       await jobService.update(job.id, { status: jobStatus });
       setShowStatusModal(false);
       fetchJob();
     } catch (err) {
       console.error('Failed to update job status:', err);
+      setStatusError(err?.response?.data?.message || 'Failed to update job status');
     } finally {
       setSavingStatus(false);
+    }
+  };
+
+  const openOperationsModal = () => {
+    setRequiredOpIds(job.required_operation_ids || []);
+    setShowOperationsModal(true);
+  };
+
+  const toggleRequiredOp = (opId) => {
+    setRequiredOpIds((prev) => (prev.includes(opId) ? prev.filter((id) => id !== opId) : [...prev, opId]));
+  };
+
+  const handleSaveOperationsList = async () => {
+    try {
+      setSavingOperations(true);
+      await jobService.update(job.id, { operation_ids: requiredOpIds });
+      setShowOperationsModal(false);
+      fetchJob();
+    } catch (err) {
+      console.error('Failed to update required operations:', err);
+    } finally {
+      setSavingOperations(false);
     }
   };
 
@@ -427,17 +456,23 @@ const JobDetail = () => {
         <Button variant="ghost" onClick={() => navigate('/jobs')} className="flex items-center gap-2">
           <ArrowLeft size={18} /> Back to Jobs
         </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => {
-            setJobStatus(job.status);
-            setShowStatusModal(true);
-          }}
-          className="flex items-center gap-2"
-        >
-          <Edit2 size={16} /> Update Status
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={openOperationsModal} className="flex items-center gap-2">
+            <ClipboardList size={16} /> Required Operations
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setJobStatus(job.status);
+              setStatusError('');
+              setShowStatusModal(true);
+            }}
+            className="flex items-center gap-2"
+          >
+            <Edit2 size={16} /> Update Status
+          </Button>
+        </div>
       </div>
 
       <motion.div
@@ -957,12 +992,17 @@ const JobDetail = () => {
             {STATUS_OPTIONS.map((s) => {
               const b = statusBadge(s);
               const Icon = b.icon;
+              const doneBlocked = s === 'done' && job.status !== 'done' &&
+                (!job.required_operation_ids || job.required_operation_ids.length === 0 || (job.pending_operations && job.pending_operations.length > 0));
               return (
                 <button
                   key={s}
                   type="button"
+                  disabled={doneBlocked}
+                  title={doneBlocked ? 'Assign required operations and complete them all before marking this job Done' : undefined}
                   onClick={() => setJobStatus(s)}
                   className={`flex items-center gap-3 p-3 rounded-lg border-2 transition-all duration-200 text-left ${
+                    doneBlocked ? 'opacity-50 cursor-not-allowed border-slate-200 dark:border-slate-700' :
                     jobStatus === s
                       ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/30'
                       : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
@@ -974,12 +1014,62 @@ const JobDetail = () => {
               );
             })}
           </div>
+          {statusError && (
+            <div className="p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-sm text-red-800 dark:text-red-200">
+              {statusError}
+            </div>
+          )}
           <div className="flex gap-3 pt-2">
             <Button variant="secondary" onClick={() => setShowStatusModal(false)} className="flex-1">
               Cancel
             </Button>
             <Button variant="primary" onClick={handleUpdateJobStatus} disabled={savingStatus} className="flex-1">
               {savingStatus ? 'Saving...' : 'Update Status'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Required Operations Modal */}
+      <Modal
+        isOpen={showOperationsModal}
+        onClose={() => setShowOperationsModal(false)}
+        title="Required Operations"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Select only the operations this job actually needs. The job can only be marked Done once all of these are logged complete.
+          </p>
+          <div className="flex flex-wrap gap-2 max-h-56 overflow-y-auto rounded-xl border border-slate-200 p-2 dark:border-slate-700">
+            {operations.length === 0 ? (
+              <span className="text-xs text-slate-500 dark:text-slate-400">No operations configured yet</span>
+            ) : (
+              operations.map((op) => (
+                <label
+                  key={op.id}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer transition-colors ${
+                    requiredOpIds.includes(op.id)
+                      ? 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
+                      : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    className="hidden"
+                    checked={requiredOpIds.includes(op.id)}
+                    onChange={() => toggleRequiredOp(op.id)}
+                  />
+                  {op.name}
+                </label>
+              ))
+            )}
+          </div>
+          <div className="flex gap-3 pt-2">
+            <Button variant="secondary" onClick={() => setShowOperationsModal(false)} className="flex-1">
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={handleSaveOperationsList} disabled={savingOperations} className="flex-1">
+              {savingOperations ? 'Saving...' : 'Save'}
             </Button>
           </div>
         </div>

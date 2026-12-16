@@ -11,7 +11,7 @@ export class JobRepository extends BaseRepository {
   }
 
   async search(options = {}) {
-    const { limit = 100, offset = 0, status = '', customerId = null, term = '' } = options;
+    const { limit = 100, offset = 0, status = '', customerId = null, term = '', unbilled = false } = options;
 
     const conditions = ['j.deleted_at IS NULL'];
     const params = [];
@@ -24,6 +24,10 @@ export class JobRepository extends BaseRepository {
     if (customerId) {
       conditions.push('j.customer_id = ?');
       params.push(customerId);
+    }
+
+    if (unbilled) {
+      conditions.push('j.invoice_id IS NULL');
     }
 
     if (term) {
@@ -67,6 +71,21 @@ export class JobRepository extends BaseRepository {
 
     const nextNumber = maxNum + 1;
     return `JOB-${nextNumber.toString().padStart(4, '0')}`;
+  }
+
+  getRequiredOperationIds(jobId) {
+    const rows = this.db.prepare('SELECT operation_id FROM job_required_operations WHERE job_id = ?').all(jobId);
+    return rows.map((r) => r.operation_id);
+  }
+
+  setRequiredOperations(jobId, operationIds) {
+    const ids = Array.isArray(operationIds) ? [...new Set(operationIds.map((id) => Number(id)))] : [];
+    this.db.prepare('DELETE FROM job_required_operations WHERE job_id = ?').run(jobId);
+    const insert = this.db.prepare('INSERT INTO job_required_operations (job_id, operation_id) VALUES (?, ?)');
+    for (const operationId of ids) {
+      insert.run(jobId, operationId);
+    }
+    return ids;
   }
 }
 

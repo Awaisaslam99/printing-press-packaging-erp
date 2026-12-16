@@ -7,6 +7,7 @@ import Input from '../components/ui/Input';
 import Modal from '../components/ui/Modal';
 import { jobService } from '../services/jobService';
 import { customerService } from '../services/customerService';
+import { operationService } from '../services/productionService';
 
 const STATUS_OPTIONS = [
   { value: '', label: 'All Statuses' },
@@ -120,9 +121,11 @@ const Jobs = () => {
     specifications: '',
     job_date: new Date().toISOString().split('T')[0],
     due_date: '',
-    notes: ''
+    notes: '',
+    operation_ids: []
   });
   const [formError, setFormError] = useState('');
+  const [operations, setOperations] = useState([]);
 
   useEffect(() => {
     const timeoutId = setTimeout(() => {
@@ -130,6 +133,18 @@ const Jobs = () => {
     }, 300);
     return () => clearTimeout(timeoutId);
   }, [searchTerm, statusFilter]);
+
+  useEffect(() => {
+    const loadOperations = async () => {
+      try {
+        const res = await operationService.getActive();
+        setOperations(res.data || []);
+      } catch (err) {
+        console.error('Failed to load operations:', err);
+      }
+    };
+    loadOperations();
+  }, []);
 
   // Arriving from Customers (Create Job / just-created customer) - pre-fill
   // the customer and open the New Job form directly.
@@ -167,9 +182,19 @@ const Jobs = () => {
       specifications: '',
       job_date: new Date().toISOString().split('T')[0],
       due_date: '',
-      notes: ''
+      notes: '',
+      operation_ids: []
     });
     setFormError('');
+  };
+
+  const toggleOperation = (opId) => {
+    setFormData((prev) => ({
+      ...prev,
+      operation_ids: prev.operation_ids.includes(opId)
+        ? prev.operation_ids.filter((id) => id !== opId)
+        : [...prev.operation_ids, opId]
+    }));
   };
 
   const handleCreateJob = async () => {
@@ -192,7 +217,8 @@ const Jobs = () => {
         specifications: formData.specifications || undefined,
         job_date: formData.job_date,
         due_date: formData.due_date || null,
-        notes: formData.notes || undefined
+        notes: formData.notes || undefined,
+        operation_ids: formData.operation_ids
       });
       setShowAddModal(false);
       resetForm();
@@ -432,6 +458,39 @@ const Jobs = () => {
               rows={2}
               className="w-full resize-none rounded-xl border border-slate-200 bg-white py-2.5 px-3 text-sm text-slate-900 shadow-sm transition focus:border-transparent focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
             />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Required Operations
+            </label>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-2">
+              Select only the operations this job actually needs. The job can only be marked Done once all of these are logged complete.
+            </p>
+            <div className="flex flex-wrap gap-2 max-h-36 overflow-y-auto rounded-xl border border-slate-200 p-2 dark:border-slate-700">
+              {operations.length === 0 ? (
+                <span className="text-xs text-slate-500 dark:text-slate-400">No operations configured yet</span>
+              ) : (
+                operations.map((op) => (
+                  <label
+                    key={op.id}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer transition-colors ${
+                      formData.operation_ids.includes(op.id)
+                        ? 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
+                        : 'border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      className="hidden"
+                      checked={formData.operation_ids.includes(op.id)}
+                      onChange={() => toggleOperation(op.id)}
+                    />
+                    {op.name}
+                  </label>
+                ))
+              )}
+            </div>
           </div>
 
           {formError && (

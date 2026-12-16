@@ -9,6 +9,7 @@ import PaymentModal from '../components/PaymentModal';
 import { invoiceService } from '../services/invoiceService';
 import { customerService } from '../services/customerService';
 import { paymentService } from '../services/paymentService';
+import { jobService } from '../services/jobService';
 import invoiceHeader1Image from '../images/invoice_header1.jpg';
 import invoiceHeader2Image from '../images/invoice_header2.jpg';
 import invoiceHeader3Image from '../images/invoice_header3.jpg';
@@ -57,6 +58,7 @@ const Invoices = () => {
     customer_id: '',
     customer_name: '',
     customer_mobile: '',
+    job_id: null,
     invoice_date: new Date().toISOString().split('T')[0],
     due_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
     discount_percent: 0,
@@ -65,12 +67,47 @@ const Invoices = () => {
     notes: '',
     items: [{ description: '', quantity: 1, unit_price: 0 }]
   });
+  // Completed, not-yet-invoiced jobs for the currently selected business
+  // customer - lets "Select Completed Job" (item 30) load a job's
+  // description/quantity straight into the invoice instead of typing it manually.
+  const [completedJobs, setCompletedJobs] = useState([]);
 
   // Fetch invoices and customers from API
   useEffect(() => {
     fetchInvoices();
     fetchCustomers();
   }, []);
+
+  // Item 30: whenever a business customer is picked on the invoice form,
+  // load that customer's completed-but-not-yet-invoiced jobs so one can be
+  // selected into the invoice instead of describing it manually.
+  useEffect(() => {
+    const loadCompletedJobs = async () => {
+      if (formData.invoice_type !== 'business' || !formData.customer_id) {
+        setCompletedJobs([]);
+        return;
+      }
+      try {
+        const res = await jobService.getAll({ status: 'done', customerId: formData.customer_id, unbilled: true, limit: 100 });
+        setCompletedJobs(res.data || []);
+      } catch (err) {
+        console.error('Failed to load completed jobs for customer:', err);
+        setCompletedJobs([]);
+      }
+    };
+    loadCompletedJobs();
+  }, [formData.invoice_type, formData.customer_id]);
+
+  const handleSelectCompletedJob = (jobId) => {
+    const job = completedJobs.find((j) => String(j.id) === String(jobId));
+    setFormData((prev) => ({
+      ...prev,
+      job_id: job ? job.id : null,
+      items: job
+        ? [{ description: job.title || job.job_number, quantity: job.quantity || 1, unit_price: prev.items[0]?.unit_price || 0 }, ...prev.items.slice(1)]
+        : prev.items
+    }));
+  };
 
   useEffect(() => {
     const payload = location?.state?.createInvoiceForCustomer;
@@ -609,6 +646,7 @@ const Invoices = () => {
       customer_id: '',
       customer_name: '',
       customer_mobile: '',
+      job_id: null,
       invoice_date: new Date().toISOString().split('T')[0],
       due_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       discount_percent: 0,
@@ -1583,7 +1621,7 @@ const Invoices = () => {
                         checked={formData.invoice_type === 'business'}
                         onChange={(e) => {
                           console.log('Business invoice selected:', e.target.value);
-                          setFormData({ ...formData, invoice_type: e.target.value, customer_id: '', customer_name: undefined, customer_mobile: undefined });
+                          setFormData({ ...formData, invoice_type: e.target.value, customer_id: '', customer_name: undefined, customer_mobile: undefined, job_id: null });
                         }}
                         className="w-4 h-4 text-primary-600 border-gray-300 focus:ring-primary-500 focus:ring-2"
                       />
@@ -1602,7 +1640,7 @@ const Invoices = () => {
                         checked={formData.invoice_type === 'walk-through'}
                         onChange={(e) => {
                           console.log('Customer invoice selected:', e.target.value);
-                          setFormData({ ...formData, invoice_type: e.target.value, customer_id: '', customer_name: '', customer_mobile: '' });
+                          setFormData({ ...formData, invoice_type: e.target.value, customer_id: '', customer_name: '', customer_mobile: '', job_id: null });
                         }}
                         className="w-4 h-4 text-primary-600 border-gray-300 focus:ring-primary-500 focus:ring-2"
                       />
@@ -1621,7 +1659,7 @@ const Invoices = () => {
                         checked={formData.invoice_type === 'temporary'}
                         onChange={(e) => {
                           console.log('Temporary invoice selected:', e.target.value);
-                          setFormData({ ...formData, invoice_type: e.target.value, customer_id: '', customer_name: '', customer_mobile: '' });
+                          setFormData({ ...formData, invoice_type: e.target.value, customer_id: '', customer_name: '', customer_mobile: '', job_id: null });
                         }}
                         className="w-4 h-4 text-primary-600 border-gray-300 focus:ring-primary-500 focus:ring-2"
                       />
@@ -1666,6 +1704,29 @@ const Invoices = () => {
                           ))}
                         </select>
                       </div>
+
+                      {formData.customer_id && (
+                        <div className="mt-4">
+                          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                            Select Completed Job (optional)
+                          </label>
+                          <select
+                            value={formData.job_id || ''}
+                            onChange={(e) => handleSelectCompletedJob(e.target.value)}
+                            className="w-full px-4 py-3 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm"
+                          >
+                            <option value="">Describe item manually</option>
+                            {completedJobs.map(job => (
+                              <option key={job.id} value={job.id}>
+                                {job.job_number} - {job.title || job.job_number}
+                              </option>
+                            ))}
+                          </select>
+                          {completedJobs.length === 0 && (
+                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">No completed, not-yet-invoiced jobs for this customer.</p>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </>

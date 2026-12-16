@@ -78,6 +78,7 @@ export const invoiceSchemas = {
     }),
     invoice_date: Joi.date().required(),
     due_date: Joi.date().required(),
+    job_id: Joi.number().integer().allow(null).optional(),
     discount_amount: Joi.number().min(0).default(0),
     tax_amount: Joi.number().min(0).default(0),
     status: Joi.string().valid('Unpaid', 'Partial', 'Paid').default('Unpaid'),
@@ -252,7 +253,8 @@ export const jobSchemas = {
     status: Joi.string().valid('pending', 'in_progress', 'done', 'on_hold', 'cancelled').optional(),
     job_date: Joi.date().optional(),
     due_date: Joi.date().allow(null).optional(),
-    notes: Joi.string().allow('', null).optional()
+    notes: Joi.string().allow('', null).optional(),
+    operation_ids: Joi.array().items(Joi.number().integer()).optional()
   }),
 
   update: Joi.object({
@@ -265,7 +267,8 @@ export const jobSchemas = {
     status: Joi.string().valid('pending', 'in_progress', 'done', 'on_hold', 'cancelled').optional(),
     job_date: Joi.date().optional(),
     due_date: Joi.date().allow(null).optional(),
-    notes: Joi.string().allow('', null).optional()
+    notes: Joi.string().allow('', null).optional(),
+    operation_ids: Joi.array().items(Joi.number().integer()).optional()
   })
 };
 

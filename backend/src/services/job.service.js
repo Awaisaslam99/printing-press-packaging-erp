@@ -43,12 +43,18 @@ export class JobService {
       description: data.description || null,
       quantity: data.quantity !== undefined && data.quantity !== null && data.quantity !== '' ? Number(data.quantity) : null,
       specifications: data.specifications || null,
-      status: data.status || 'pending',
+      // Every job starts Pending - production must be explicitly started
+      // (see updateJob) rather than a job arriving pre-set to another status.
+      status: 'pending',
       job_date: data.job_date || new Date().toISOString().slice(0, 10),
       due_date: data.due_date || null,
       notes: data.notes || null,
       created_by: userId || null
     });
+
+    if (data.operation_ids !== undefined) {
+      this.jobRepository.setRequiredOperations(job.id, data.operation_ids);
+    }
 
     logger.info(`Job created: ${job.job_number} for customer ${data.customer_id}`);
     return this.formatJob(job);
@@ -75,11 +81,17 @@ export class JobService {
   async buildJobDetail(job) {
     const customer = await this.customerRepository.findById(job.customer_id);
     const operationRows = await this.jobOperationRepository.findByJob(job.id);
-    const activeOperations = await this.operationRepository.findActive();
+    const requiredOperationIds = this.jobRepository.getRequiredOperationIds(job.id);
+    const requiredOperations = requiredOperationIds.length
+      ? await Promise.all(requiredOperationIds.map((id) => this.operationRepository.findById(id)))
+      : [];
 
+    // Pending operations are scoped to what was explicitly assigned to this
+    // job (see job_required_operations / item 29), not every active master
+    // Operation - a job with nothing assigned shows nothing pending.
     const loggedOperationIds = new Set(operationRows.map((r) => r.operation_id));
-    const pendingOperations = activeOperations
-      .filter((op) => !loggedOperationIds.has(op.id))
+    const pendingOperations = requiredOperations
+      .filter((op) => op && !loggedOperationIds.has(op.id))
       .map((op) => ({ id: op.id, name: op.name, sort_order: op.sort_order }));
 
     const totals = operationRows.reduce(
@@ -124,6 +136,8 @@ export class JobService {
         notes: r.notes
       })),
       pending_operations: pendingOperations,
+      required_operation_ids: requiredOperationIds,
+      required_operations: requiredOperations.filter(Boolean).map((op) => ({ id: op.id, name: op.name })),
       completed_operations: operationRows.filter((r) => r.status === 'done').map((r) => r.operation_name),
       totals
     };
@@ -150,6 +164,23 @@ export class JobService {
       }
     }
 
+    // Item 28: completion must be earned. A job can only move to "done" once
+    // every operation assigned to it (job_required_operations) has a logged
+    // job_operations entry marked done - otherwise accidental/early
+    // completion would hide genuinely pending production work.
+    if (data.status === 'done' && job.status !== 'done') {
+      const requiredOperationIds = this.jobRepository.getRequiredOperationIds(jobId);
+      if (requiredOperationIds.length === 0) {
+        throw new ValidationError('Assign the operations required for this job before marking it complete.');
+      }
+      const operationRows = await this.jobOperationRepository.findByJob(jobId);
+      const doneOperationIds = new Set(operationRows.filter((r) => r.status === 'done').map((r) => r.operation_id));
+      const incomplete = requiredOperationIds.filter((id) => !doneOperationIds.has(id));
+      if (incomplete.length > 0) {
+        throw new ValidationError('Cannot mark this job complete - it still has pending required operations.');
+      }
+    }
+
     const updateData = {};
     if (data.customer_id !== undefined) updateData.customer_id = data.customer_id;
     if (data.title !== undefined) updateData.title = data.title;
@@ -163,6 +194,11 @@ export class JobService {
     if (data.notes !== undefined) updateData.notes = data.notes;
 
     const updated = await this.jobRepository.update(jobId, updateData);
+
+    if (data.operation_ids !== undefined) {
+      this.jobRepository.setRequiredOperations(jobId, data.operation_ids);
+    }
+
     logger.info(`Job updated: ${jobId}`);
     return this.formatJob(updated);
   }
@@ -186,6 +222,13 @@ export class JobService {
 
     if (!data || !data.operation_id) {
       throw new ValidationError('An operation is required');
+    }
+
+    // Item 28: a job sitting in "pending" hasn't had production started yet -
+    // require the explicit status change to in_progress first, so operation
+    // logs can't silently accrue on work that was never started.
+    if (job.status === 'pending') {
+      throw new ValidationError('Start production on this job (set status to In Progress) before logging operations.');
     }
 
     const operation = await this.operationRepository.findById(data.operation_id);

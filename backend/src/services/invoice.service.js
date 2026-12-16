@@ -1,6 +1,7 @@
 import { InvoiceRepository } from '../repositories/invoice.repository.js';
 import { InvoiceItemRepository } from '../repositories/invoice-item.repository.js';
 import { CustomerRepository } from '../repositories/customer.repository.js';
+import { JobRepository } from '../repositories/job.repository.js';
 import { getDatabase } from '../config/database.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import logger from '../config/logger.js';
@@ -11,6 +12,7 @@ export class InvoiceService {
     this.invoiceRepository = new InvoiceRepository();
     this.invoiceItemRepository = new InvoiceItemRepository();
     this.customerRepository = new CustomerRepository();
+    this.jobRepository = new JobRepository();
     this.db = getDatabase();
   }
 
@@ -135,6 +137,24 @@ export class InvoiceService {
         throw new ValidationError('Invalid invoice type');
       }
 
+      // Item 30: when an invoice is created from a completed job, make sure
+      // that job is actually completed and not already billed before we
+      // link it - otherwise a job could be invoiced twice or billed before
+      // production is actually done.
+      let job = null;
+      if (data.job_id) {
+        job = await this.jobRepository.findById(data.job_id);
+        if (!job) {
+          throw new NotFoundError('Job');
+        }
+        if (job.status !== 'done') {
+          throw new ValidationError('Only completed jobs can be invoiced.');
+        }
+        if (job.invoice_id) {
+          throw new ValidationError('This job has already been invoiced.');
+        }
+      }
+
       const invoiceNumber = await this.generateInvoiceNumber();
 
       // Calculate sub_total from items
@@ -240,8 +260,13 @@ export class InvoiceService {
         }
       }
 
+      if (job && invoice.id) {
+        await this.jobRepository.update(job.id, { invoice_id: invoice.id });
+        logger.info(`Linked job ${job.job_number} to invoice ${invoiceNumber}`);
+      }
+
       logger.info(`Invoice created: ${invoiceNumber}`);
-      
+
       // Only format invoice if it exists and has valid data
       if (invoice && invoice.id) {
         const formattedInvoice = await this.formatInvoice(invoice);

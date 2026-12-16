@@ -2,13 +2,14 @@ import apiClient from '../api/client';
 
 export const jobService = {
   getAll: async (options = {}) => {
-    const { limit = 50, offset = 0, status = '', customerId = '', term = '' } = options;
+    const { limit = 50, offset = 0, status = '', customerId = '', term = '', unbilled = false } = options;
     const params = new URLSearchParams();
     params.set('limit', limit);
     params.set('offset', offset);
     if (status) params.set('status', status);
     if (customerId) params.set('customerId', customerId);
     if (term) params.set('term', term);
+    if (unbilled) params.set('unbilled', 'true');
     const response = await apiClient.get(`/jobs?${params.toString()}`);
     return response.data;
   },
