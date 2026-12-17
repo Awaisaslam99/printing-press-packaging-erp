@@ -9,9 +9,7 @@ const router = express.Router();
 router.post('/', authenticateToken, authorize('admin', 'manager'), validateRequest(customerSchemas.create), customerController.createCustomer);
 router.get('/', authenticateToken, customerController.getAllCustomers);
 router.get('/active', authenticateToken, customerController.getActiveCustomers);
-router.delete('/:id', async (req, res) => {
-  await customerController.deleteCustomer(req, res);
-});
+router.delete('/:id', authenticateToken, authorize('admin', 'manager'), customerController.deleteCustomer);
 router.put('/:id', authenticateToken, authorize('admin', 'manager'), validateRequest(customerSchemas.update), customerController.updateCustomer);
 router.get('/:id/invoices', authenticateToken, customerController.getCustomerInvoices);
 

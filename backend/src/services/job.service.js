@@ -82,16 +82,22 @@ export class JobService {
     const customer = await this.customerRepository.findById(job.customer_id);
     const operationRows = await this.jobOperationRepository.findByJob(job.id);
     const requiredOperationIds = this.jobRepository.getRequiredOperationIds(job.id);
-    const requiredOperations = requiredOperationIds.length
+    const requiredOperationsUnsorted = requiredOperationIds.length
       ? await Promise.all(requiredOperationIds.map((id) => this.operationRepository.findById(id)))
       : [];
+    // Item 36: the Production Plan is a sequence - always show required
+    // operations in their master sort_order, not in whatever order they
+    // happened to be selected/assigned in.
+    const requiredOperations = requiredOperationsUnsorted
+      .filter(Boolean)
+      .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || a.name.localeCompare(b.name));
 
     // Pending operations are scoped to what was explicitly assigned to this
     // job (see job_required_operations / item 29), not every active master
     // Operation - a job with nothing assigned shows nothing pending.
     const loggedOperationIds = new Set(operationRows.map((r) => r.operation_id));
     const pendingOperations = requiredOperations
-      .filter((op) => op && !loggedOperationIds.has(op.id))
+      .filter((op) => !loggedOperationIds.has(op.id))
       .map((op) => ({ id: op.id, name: op.name, sort_order: op.sort_order }));
 
     const totals = operationRows.reduce(
@@ -162,6 +168,14 @@ export class JobService {
       if (!invoice) {
         throw new NotFoundError('Invoice');
       }
+    }
+
+    // Item 31: "invoiced" is set automatically when an invoice is generated
+    // from this job (see invoice.service.js createInvoice) - it isn't a
+    // status a user picks by hand, since that would close a job without
+    // actually billing it.
+    if (data.status === 'invoiced' && job.status !== 'invoiced') {
+      throw new ValidationError('Jobs are marked Invoiced automatically when an invoice is generated for them.');
     }
 
     // Item 28: completion must be earned. A job can only move to "done" once

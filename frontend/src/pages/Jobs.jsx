@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Plus, Search, Factory, Clock, CheckCircle, PauseCircle, XCircle, Loader2, ChevronRight, X } from 'lucide-react';
+import { Plus, Search, Factory, Clock, CheckCircle, PauseCircle, XCircle, Loader2, ChevronRight, X, Archive } from 'lucide-react';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import Modal from '../components/ui/Modal';
@@ -9,13 +9,17 @@ import { jobService } from '../services/jobService';
 import { customerService } from '../services/customerService';
 import { operationService } from '../services/productionService';
 
+// Item 31: "" (Active Jobs, the default) deliberately excludes Invoiced jobs
+// on the backend (see job.repository.js search()) - pick "Invoiced/Closed"
+// here to see jobs that have already been billed and archived.
 const STATUS_OPTIONS = [
-  { value: '', label: 'All Statuses' },
+  { value: '', label: 'Active Jobs' },
   { value: 'pending', label: 'Pending' },
   { value: 'in_progress', label: 'In Progress' },
   { value: 'done', label: 'Done' },
   { value: 'on_hold', label: 'On Hold' },
-  { value: 'cancelled', label: 'Cancelled' }
+  { value: 'cancelled', label: 'Cancelled' },
+  { value: 'invoiced', label: 'Invoiced / Closed' }
 ];
 
 const getStatusBadge = (status) => {
@@ -24,7 +28,8 @@ const getStatusBadge = (status) => {
     in_progress: { label: 'In Progress', icon: Loader2, className: 'badge-blue' },
     done: { label: 'Done', icon: CheckCircle, className: 'badge-success' },
     on_hold: { label: 'On Hold', icon: PauseCircle, className: 'badge-warning' },
-    cancelled: { label: 'Cancelled', icon: XCircle, className: 'badge-danger' }
+    cancelled: { label: 'Cancelled', icon: XCircle, className: 'badge-danger' },
+    invoiced: { label: 'Invoiced / Closed', icon: Archive, className: 'badge-blue' }
   };
   return map[status] || map.pending;
 };
@@ -462,10 +467,10 @@ const Jobs = () => {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-              Required Operations
+              Production Plan
             </label>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-2">
-              Select only the operations this job actually needs. The job can only be marked Done once all of these are logged complete.
+              Select only the operations this job actually needs, in the sequence shown below. They'll show as Pending on the job page until work is logged and started. The job can only be marked Done once all of these are logged complete.
             </p>
             <div className="flex flex-wrap gap-2 max-h-36 overflow-y-auto rounded-xl border border-slate-200 p-2 dark:border-slate-700">
               {operations.length === 0 ? (

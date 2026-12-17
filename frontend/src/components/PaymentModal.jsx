@@ -21,6 +21,7 @@ const PaymentModal = ({
   const [showInvoiceBreakdown, setShowInvoiceBreakdown] = useState(false);
   const [formData, setFormData] = useState({
     customer_id: initialCustomerId || '',
+    invoice_id: '',
     amount: '',
     payment_date: new Date().toISOString().split('T')[0],
     payment_method: 'cash',
@@ -102,24 +103,30 @@ const PaymentModal = ({
     };
   }, [invoices, selectedCustomer]);
 
-  // Simulate waterfall allocation for display
+  // BRD Section 4: a payment is one ledger entry and is never auto-split
+  // across invoices. This only ever previews what happens to the ONE
+  // invoice the user explicitly picked below (if any) - never a waterfall
+  // across the customer's other invoices.
+  const selectedInvoice = useMemo(
+    () => invoices.find((inv) => inv.id === parseInt(formData.invoice_id, 10)) || null,
+    [invoices, formData.invoice_id]
+  );
+
   const allocationPreview = useMemo(() => {
     const amount = Number(formData.amount || 0);
-    if (!amount || !invoices.length) return [];
-    let remaining = amount;
-    return invoices.map(inv => {
-      const due = Number(inv.amount_due || 0);
-      const allocated = Math.min(remaining, due);
-      remaining -= allocated;
-      return { inv, allocated, remaining: Math.max(due - allocated, 0) };
-    }).filter(a => a.allocated > 0);
-  }, [formData.amount, invoices]);
+    if (!amount || !selectedInvoice) return null;
+    const due = Number(selectedInvoice.amount_due || 0);
+    const allocated = Math.min(amount, due);
+    return { inv: selectedInvoice, allocated, remaining: Math.max(due - allocated, 0), overflow: Math.max(amount - due, 0) };
+  }, [formData.amount, selectedInvoice]);
 
   const overpayment = useMemo(() => {
     const amount = Number(formData.amount || 0);
-    const totalDue = customerBalance.totalDue;
-    return amount > totalDue ? amount - totalDue : 0;
-  }, [formData.amount, customerBalance.totalDue]);
+    // With no invoice selected, the whole amount is an unallocated advance.
+    // With one selected, only what's left after settling it is the advance.
+    const cap = selectedInvoice ? Number(selectedInvoice.amount_due || 0) : 0;
+    return selectedInvoice ? Math.max(amount - cap, 0) : amount;
+  }, [formData.amount, selectedInvoice]);
 
   const handleCustomerChange = (customerIdValue) => {
     const cust = customers.find(c => c.id === parseInt(customerIdValue, 10));
@@ -131,6 +138,7 @@ const PaymentModal = ({
     setFormData(prev => ({
       ...prev,
       customer_id: customerIdValue,
+      invoice_id: '',
       amount: amountSuggestion
     }));
     setShowInvoiceBreakdown(false);
@@ -161,10 +169,14 @@ const PaymentModal = ({
 
       setIsSubmitting(true);
       setMessageType('info');
-      setMessage('Recording payment and updating invoices...');
+      setMessage('Recording payment...');
 
+      // BRD §4: this is one ledger entry. invoice_id is only sent when the
+      // user explicitly picked one above - omitted, the whole amount is an
+      // unallocated advance, never auto-split across the customer's invoices.
       const payload = {
         customer_id: parseInt(formData.customer_id, 10),
+        invoice_id: formData.invoice_id ? parseInt(formData.invoice_id, 10) : undefined,
         amount: Number(formData.amount),
         payment_date: formData.payment_date,
         payment_method: formData.payment_method,
@@ -175,12 +187,11 @@ const PaymentModal = ({
       await paymentService.create(payload);
 
       const customerName = selectedCustomer?.business_name || selectedCustomer?.name || 'Customer';
-      const newBalance = Math.max(customerBalance.netBalance - Number(formData.amount), 0);
       setMessageType('success');
       setMessage(
-        overpayment > 0
-          ? `Payment of PKR ${Number(formData.amount).toLocaleString()} recorded. PKR ${overpayment.toLocaleString()} saved as advance balance for ${customerName}.`
-          : `Payment of PKR ${Number(formData.amount).toLocaleString()} recorded for ${customerName}. ${newBalance > 0 ? `Remaining balance: PKR ${newBalance.toLocaleString()}` : 'Account fully settled!'}`
+        selectedInvoice
+          ? `Payment of PKR ${Number(formData.amount).toLocaleString()} recorded for ${customerName} and applied to ${selectedInvoice.invoice_number}.${overpayment > 0 ? ` PKR ${overpayment.toLocaleString()} saved as advance balance.` : ''}`
+          : `Payment of PKR ${Number(formData.amount).toLocaleString()} recorded for ${customerName} as an unallocated advance balance.`
       );
       
       setTimeout(() => {
@@ -208,6 +219,7 @@ const PaymentModal = ({
     if (isOpen) {
       setFormData({
         customer_id: initialCustomerId || '',
+        invoice_id: '',
         amount: '',
         payment_date: new Date().toISOString().split('T')[0],
         payment_method: 'cash',
@@ -246,7 +258,7 @@ const PaymentModal = ({
           <div className="flex items-center justify-between pb-4 border-b-2 border-slate-200 dark:border-slate-700">
             <div className="text-center flex-1">
               <h2 className="text-xl font-bold text-slate-900 dark:text-white">Record Payment</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Payments auto-adjust oldest invoices first</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Optionally allocate to one invoice below, or leave as an advance</p>
             </div>
             <button
               onClick={onClose}
@@ -330,7 +342,8 @@ const PaymentModal = ({
                 </div>
               </div>
 
-              {/* Pending invoices toggle */}
+              {/* Pending invoices - optional explicit allocation (BRD §4:
+                  allocation is optional, never automatic/hidden) */}
               {!loadingInvoices && invoices.length > 0 && (
                 <div className="border-t border-slate-200 dark:border-slate-700">
                   <button
@@ -339,7 +352,7 @@ const PaymentModal = ({
                   >
                     <span className="flex items-center gap-1.5">
                       <FileText size={13} />
-                      {invoices.length} Pending Invoice{invoices.length !== 1 ? 's' : ''} — Payment will auto-adjust oldest first
+                      {invoices.length} Pending Invoice{invoices.length !== 1 ? 's' : ''} — optionally allocate this payment to one
                     </span>
                     {showInvoiceBreakdown ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                   </button>
@@ -347,11 +360,20 @@ const PaymentModal = ({
                   {showInvoiceBreakdown && (
                     <div className="px-3 pb-3 space-y-1.5 max-h-48 overflow-y-auto">
                       {invoices.map((inv, idx) => {
-                        const preview = allocationPreview.find(a => a.inv.id === inv.id);
                         const due = Number(inv.amount_due || 0);
+                        const isSelected = formData.invoice_id && parseInt(formData.invoice_id, 10) === inv.id;
                         return (
-                          <div key={inv.id} className="flex items-center justify-between bg-white dark:bg-slate-800 rounded-lg px-3 py-2 border border-slate-200 dark:border-slate-600 text-xs">
-                            <div>
+                          <button
+                            type="button"
+                            key={inv.id}
+                            onClick={() => setFormData((prev) => ({ ...prev, invoice_id: isSelected ? '' : String(inv.id) }))}
+                            className={`w-full flex items-center justify-between rounded-lg px-3 py-2 border text-xs transition-colors ${
+                              isSelected
+                                ? 'bg-emerald-50 border-emerald-400 dark:bg-emerald-900/20 dark:border-emerald-600'
+                                : 'bg-white border-slate-200 dark:bg-slate-800 dark:border-slate-600 hover:border-emerald-300'
+                            }`}
+                          >
+                            <div className="text-left">
                               <span className="font-semibold text-slate-700 dark:text-slate-300">
                                 {idx + 1}. {inv.invoice_number}
                               </span>
@@ -363,15 +385,18 @@ const PaymentModal = ({
                               <span className="text-amber-600 dark:text-amber-400 font-semibold">
                                 {formatPKR(due)}
                               </span>
-                              {preview && (
-                                <span className="ml-2 text-emerald-600 dark:text-emerald-400">
-                                  → Pay {formatPKR(preview.allocated)}
-                                </span>
+                              {isSelected && (
+                                <span className="ml-2 text-emerald-600 dark:text-emerald-400">Selected</span>
                               )}
                             </div>
-                          </div>
+                          </button>
                         );
                       })}
+                      <p className="text-slate-500 dark:text-slate-400 pt-1">
+                        {formData.invoice_id
+                          ? 'This payment will be applied to the selected invoice; anything left over becomes advance balance.'
+                          : 'No invoice selected — this entire payment will be recorded as an unallocated advance balance (never auto-split across invoices).'}
+                      </p>
                     </div>
                   )}
                 </div>
@@ -395,13 +420,19 @@ const PaymentModal = ({
             </div>
           )}
 
-          {/* Overpayment Warning */}
-          {overpayment > 0 && selectedCustomer && (
+          {/* Advance balance notice - shown when part/all of this payment
+              won't land on an invoice (overpaying the selected invoice, or
+              not selecting one while invoices are pending) */}
+          {overpayment > 0 && selectedCustomer && (selectedInvoice || invoices.length > 0) && (
             <div className="flex items-start gap-2.5 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-lg p-3">
               <TrendingUp size={16} className="text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
               <div className="text-xs text-blue-700 dark:text-blue-300">
                 <p className="font-semibold">Advance Payment</p>
-                <p>{formatPKR(overpayment)} extra will be saved as advance balance for {selectedCustomer.business_name || selectedCustomer.name}.</p>
+                <p>
+                  {selectedInvoice
+                    ? `${formatPKR(overpayment)} extra beyond ${selectedInvoice.invoice_number}'s balance will be saved as advance balance for ${selectedCustomer.business_name || selectedCustomer.name}.`
+                    : `No invoice selected - ${formatPKR(overpayment)} will be saved as advance balance for ${selectedCustomer.business_name || selectedCustomer.name} instead of settling a pending invoice.`}
+                </p>
               </div>
             </div>
           )}

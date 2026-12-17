@@ -83,6 +83,9 @@ export const invoiceSchemas = {
     tax_amount: Joi.number().min(0).default(0),
     status: Joi.string().valid('Unpaid', 'Partial', 'Paid').default('Unpaid'),
     notes: Joi.string().allow('').optional().allow(''),
+    // BRD §4/design note: advance balance use against an invoice must be an
+    // explicit user action, never an automatic/hidden deduction.
+    applyAdvanceBalance: Joi.boolean().optional(),
     items: Joi.array().items(
       Joi.object({
         description: Joi.string().required(),
@@ -250,7 +253,7 @@ export const jobSchemas = {
     description: Joi.string().allow('', null).optional(),
     quantity: Joi.number().min(0).allow(null).optional(),
     specifications: Joi.string().allow('', null).optional(),
-    status: Joi.string().valid('pending', 'in_progress', 'done', 'on_hold', 'cancelled').optional(),
+    status: Joi.string().valid('pending', 'in_progress', 'done', 'on_hold', 'cancelled', 'invoiced').optional(),
     job_date: Joi.date().optional(),
     due_date: Joi.date().allow(null).optional(),
     notes: Joi.string().allow('', null).optional(),
@@ -264,7 +267,7 @@ export const jobSchemas = {
     quantity: Joi.number().min(0).allow(null).optional(),
     specifications: Joi.string().allow('', null).optional(),
     invoice_id: Joi.number().integer().allow(null).optional(),
-    status: Joi.string().valid('pending', 'in_progress', 'done', 'on_hold', 'cancelled').optional(),
+    status: Joi.string().valid('pending', 'in_progress', 'done', 'on_hold', 'cancelled', 'invoiced').optional(),
     job_date: Joi.date().optional(),
     due_date: Joi.date().allow(null).optional(),
     notes: Joi.string().allow('', null).optional(),
@@ -322,37 +325,49 @@ export const materialPurchaseSchemas = {
 };
 
 export const materialConsumptionSchemas = {
+  // Item 34: job, material, date and quantity used are required - everything
+  // else (batch, returned/wastage, notes) stays optional.
   create: Joi.object({
     job_id: Joi.number().integer().required(),
     material_id: Joi.number().integer().required(),
     purchase_id: Joi.number().integer().allow(null).optional(),
-    quantity_used: Joi.number().min(0).optional(),
+    // Item 35: optionally link to one of the job's own assigned operations -
+    // validated server-side against job_required_operations, not any
+    // operation at all.
+    operation_id: Joi.number().integer().allow(null).optional(),
+    quantity_used: Joi.number().positive().required(),
     quantity_returned: Joi.number().min(0).optional(),
     quantity_wastage: Joi.number().min(0).optional(),
     consumption_date: Joi.date().required(),
-    notes: Joi.string().allow('', null).optional()
+    notes: Joi.string().allow('', null).optional(),
+    // Authorised override to log usage past available batch/material stock -
+    // same confirmed-checkbox pattern as allowInactivePartner above.
+    allowStockShortage: Joi.boolean().optional()
   })
 };
 
 export const outsourcedTransactionSchemas = {
+  // Item 33: job, partner, transaction date, a work/material description,
+  // the quantity or sent/returned details, and charges are all essential -
+  // everything else (GSM, notes, actual consumption/wastage) stays optional.
   create: Joi.object({
     partner_id: Joi.number().integer().required(),
     job_id: Joi.number().integer().required(),
     material_ownership: Joi.string().valid('our_stock', 'partner_stock').optional(),
     material_id: Joi.number().integer().allow(null).optional(),
-    paper_type: Joi.string().max(100).allow('', null).optional(),
+    paper_type: Joi.string().max(100).required(),
     gsm: Joi.string().max(20).allow('', null).optional(),
     quantity_supplied: Joi.number().min(0).optional(),
     sheets_sent: Joi.number().min(0).optional(),
     sheets_returned: Joi.number().min(0).optional(),
     actual_consumption: Joi.number().min(0).optional(),
     wastage: Joi.number().min(0).optional(),
-    processing_charges: Joi.number().min(0).optional(),
+    processing_charges: Joi.number().min(0).required(),
     date_sent: Joi.date().required(),
     date_received: Joi.date().allow(null).optional(),
     status: Joi.string().valid('sent', 'received', 'completed').optional(),
     notes: Joi.string().allow('', null).optional()
-  }),
+  }).or('quantity_supplied', 'sheets_sent'),
 
   update: Joi.object({
     material_ownership: Joi.string().valid('our_stock', 'partner_stock').optional(),
@@ -377,7 +392,10 @@ export const vendorPaymentSchemas = {
     payment_date: Joi.date().required(),
     payment_method: Joi.string().valid('cash', 'check', 'bank_transfer', 'credit_card', 'online', 'other').required(),
     reference_number: Joi.string().max(100).allow('', null).optional(),
-    notes: Joi.string().allow('', null).optional()
+    notes: Joi.string().allow('', null).optional(),
+    // Item 32: optionally settle a specific outsourced-work charge, so that
+    // record can show its own payment history/balance.
+    outsourced_transaction_id: Joi.number().integer().allow(null).optional()
   }),
 
   update: Joi.object({

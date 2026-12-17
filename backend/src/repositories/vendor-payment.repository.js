@@ -6,7 +6,7 @@ export class VendorPaymentRepository extends BaseRepository {
   }
 
   async search(options = {}) {
-    const { limit = 100, offset = 0, partnerId = null } = options;
+    const { limit = 100, offset = 0, partnerId = null, outsourcedTransactionId = null } = options;
 
     const conditions = ['vp.deleted_at IS NULL'];
     const params = [];
@@ -14,6 +14,11 @@ export class VendorPaymentRepository extends BaseRepository {
     if (partnerId) {
       conditions.push('vp.partner_id = ?');
       params.push(partnerId);
+    }
+
+    if (outsourcedTransactionId) {
+      conditions.push('vp.outsourced_transaction_id = ?');
+      params.push(outsourcedTransactionId);
     }
 
     const query = `
@@ -26,6 +31,18 @@ export class VendorPaymentRepository extends BaseRepository {
     `;
 
     return this.db.prepare(query).all(...params, limit, offset);
+  }
+
+  // Item 32: payment history for a single outsourced-work record.
+  async findByOutsourcedTransaction(outsourcedTransactionId) {
+    const query = `
+      SELECT vp.*, p.name as partner_name
+      FROM vendor_payments vp
+      JOIN partners p ON p.id = vp.partner_id
+      WHERE vp.outsourced_transaction_id = ? AND vp.deleted_at IS NULL
+      ORDER BY vp.payment_date DESC, vp.id DESC
+    `;
+    return this.db.prepare(query).all(outsourcedTransactionId);
   }
 
   async getNextPaymentNumber() {

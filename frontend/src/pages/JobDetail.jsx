@@ -10,7 +10,7 @@ import Input from '../components/ui/Input';
 import Modal from '../components/ui/Modal';
 import { jobService } from '../services/jobService';
 import { operationService, operatorService, machineService, dieService, materialService, partnerService } from '../services/productionService';
-import { materialPurchaseService, materialConsumptionService, outsourcedTransactionService, getJobCosting } from '../services/inventoryService';
+import { materialPurchaseService, materialConsumptionService, outsourcedTransactionService, vendorPaymentService, getJobCosting } from '../services/inventoryService';
 import { DollarSign } from 'lucide-react';
 
 const STATUS_OPTIONS = ['pending', 'in_progress', 'done', 'on_hold', 'cancelled'];
@@ -29,7 +29,8 @@ const statusBadge = (status) => {
     in_progress: { label: 'In Progress', icon: Loader2, className: 'badge-blue' },
     done: { label: 'Done', icon: CheckCircle, className: 'badge-success' },
     on_hold: { label: 'On Hold', icon: PauseCircle, className: 'badge-warning' },
-    cancelled: { label: 'Cancelled', icon: XCircle, className: 'badge-danger' }
+    cancelled: { label: 'Cancelled', icon: XCircle, className: 'badge-danger' },
+    invoiced: { label: 'Invoiced / Closed', icon: Briefcase, className: 'badge-blue' }
   };
   return map[status] || map.pending;
 };
@@ -50,6 +51,7 @@ const emptyOpForm = {
 const emptyConsumptionForm = {
   material_id: '',
   purchase_id: '',
+  operation_id: '',
   quantity_used: '',
   quantity_returned: '',
   quantity_wastage: '',
@@ -70,6 +72,14 @@ const emptyOutsourcedForm = {
   date_sent: new Date().toISOString().split('T')[0],
   date_received: '',
   status: 'sent',
+  notes: ''
+};
+
+const emptyPaymentForm = {
+  amount: '',
+  payment_date: new Date().toISOString().split('T')[0],
+  payment_method: 'cash',
+  reference_number: '',
   notes: ''
 };
 
@@ -120,6 +130,13 @@ const JobDetail = () => {
   const [outsourcedError, setOutsourcedError] = useState('');
   const [savingOutsourced, setSavingOutsourced] = useState(false);
   const [deleteOutsourcedTarget, setDeleteOutsourcedTarget] = useState(null);
+
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [paymentTarget, setPaymentTarget] = useState(null);
+  const [paymentForm, setPaymentForm] = useState(emptyPaymentForm);
+  const [paymentError, setPaymentError] = useState('');
+  const [savingPayment, setSavingPayment] = useState(false);
+  const [paymentHistoryTarget, setPaymentHistoryTarget] = useState(null);
 
   const [costing, setCosting] = useState(null);
 
@@ -290,8 +307,18 @@ const JobDetail = () => {
 
   const handleSaveConsumption = async () => {
     try {
+      // Item 34: job (always set here) and material/batch, date and a
+      // positive quantity used are required - everything else stays optional.
       if (!consumptionForm.material_id) {
         setConsumptionError('Please select a material');
+        return;
+      }
+      if (!consumptionForm.consumption_date) {
+        setConsumptionError('Please select a date');
+        return;
+      }
+      if (!(Number(consumptionForm.quantity_used) > 0)) {
+        setConsumptionError('Please enter a quantity used greater than zero');
         return;
       }
       setSavingConsumption(true);
@@ -301,6 +328,8 @@ const JobDetail = () => {
         job_id: Number(id),
         material_id: Number(consumptionForm.material_id),
         purchase_id: consumptionForm.purchase_id ? Number(consumptionForm.purchase_id) : null,
+        // Item 35: optional link to one of the job's own required operations.
+        operation_id: consumptionForm.operation_id ? Number(consumptionForm.operation_id) : null,
         quantity_used: Number(consumptionForm.quantity_used || 0),
         quantity_returned: Number(consumptionForm.quantity_returned || 0),
         quantity_wastage: Number(consumptionForm.quantity_wastage || 0),
@@ -337,8 +366,25 @@ const JobDetail = () => {
 
   const handleSaveOutsourced = async () => {
     try {
+      // Item 33: job and date are always present here (job detail page,
+      // defaulted date), so only the fields the form can actually leave
+      // blank need checking.
       if (!outsourcedForm.partner_id) {
         setOutsourcedError('Please select a partner');
+        return;
+      }
+      if (!outsourcedForm.paper_type || !outsourcedForm.paper_type.trim()) {
+        setOutsourcedError('Please describe the work or material being outsourced');
+        return;
+      }
+      if (outsourcedForm.processing_charges === '' || outsourcedForm.processing_charges === null) {
+        setOutsourcedError('Please enter the processing charges');
+        return;
+      }
+      const hasQuantity = Number(outsourcedForm.quantity_supplied || 0) > 0;
+      const hasSheets = Number(outsourcedForm.sheets_sent || 0) > 0 || Number(outsourcedForm.sheets_returned || 0) > 0;
+      if (!hasQuantity && !hasSheets) {
+        setOutsourcedError('Please enter a quantity supplied or sheets sent/returned');
         return;
       }
       setSavingOutsourced(true);
@@ -379,6 +425,43 @@ const JobDetail = () => {
       fetchInventoryData();
     } catch (err) {
       console.error('Failed to delete outsourced transaction:', err);
+    }
+  };
+
+  const openPaymentModal = (transaction) => {
+    setPaymentTarget(transaction);
+    setPaymentForm(emptyPaymentForm);
+    setPaymentError('');
+    setShowPaymentModal(true);
+  };
+
+  const handleSavePayment = async () => {
+    try {
+      if (!paymentForm.amount || Number(paymentForm.amount) <= 0) {
+        setPaymentError('Please enter an amount greater than zero');
+        return;
+      }
+      setSavingPayment(true);
+      setPaymentError('');
+
+      await vendorPaymentService.create({
+        partner_id: paymentTarget.partner_id,
+        outsourced_transaction_id: paymentTarget.id,
+        amount: Number(paymentForm.amount),
+        payment_date: paymentForm.payment_date,
+        payment_method: paymentForm.payment_method,
+        reference_number: paymentForm.reference_number || null,
+        notes: paymentForm.notes || null
+      });
+
+      setShowPaymentModal(false);
+      setPaymentTarget(null);
+      fetchInventoryData();
+    } catch (err) {
+      console.error('Failed to record vendor payment:', err);
+      setPaymentError(err?.response?.data?.message || 'Failed to record payment');
+    } finally {
+      setSavingPayment(false);
     }
   };
 
@@ -458,7 +541,7 @@ const JobDetail = () => {
         </Button>
         <div className="flex items-center gap-2">
           <Button variant="secondary" size="sm" onClick={openOperationsModal} className="flex items-center gap-2">
-            <ClipboardList size={16} /> Required Operations
+            <ClipboardList size={16} /> Production Plan
           </Button>
           <Button
             variant="secondary"
@@ -735,6 +818,7 @@ const JobDetail = () => {
               <tr>
                 <th className="table-header text-left">Material</th>
                 <th className="table-header text-left">Batch</th>
+                <th className="table-header text-left">Operation</th>
                 <th className="table-header text-left">Date</th>
                 <th className="table-header text-right">Used</th>
                 <th className="table-header text-right">Returned</th>
@@ -745,7 +829,7 @@ const JobDetail = () => {
             <tbody>
               {consumption.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="table-cell text-center text-slate-500 dark:text-slate-400 py-6">
+                  <td colSpan="8" className="table-cell text-center text-slate-500 dark:text-slate-400 py-6">
                     No material usage logged yet
                   </td>
                 </tr>
@@ -754,6 +838,7 @@ const JobDetail = () => {
                   <tr key={c.id} className="border-b border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">
                     <td className="table-cell font-medium text-slate-900 dark:text-white">{c.material_name}</td>
                     <td className="table-cell text-slate-600 dark:text-slate-400">{c.purchase_number || '-'}</td>
+                    <td className="table-cell text-slate-600 dark:text-slate-400">{c.operation_name || '-'}</td>
                     <td className="table-cell text-slate-600 dark:text-slate-400">{formatDate(c.consumption_date)}</td>
                     <td className="table-cell text-right text-slate-900 dark:text-white">{c.quantity_used} {c.material_unit}</td>
                     <td className="table-cell text-right text-green-600 dark:text-green-400">{c.quantity_returned}</td>
@@ -794,7 +879,9 @@ const JobDetail = () => {
                 <th className="table-header text-left">Partner</th>
                 <th className="table-header text-left">Ownership</th>
                 <th className="table-header text-left">Sent / Returned</th>
-                <th className="table-header text-right">Charges</th>
+                <th className="table-header text-right">Payable</th>
+                <th className="table-header text-right">Paid</th>
+                <th className="table-header text-right">Balance</th>
                 <th className="table-header text-left">Status</th>
                 <th className="table-header text-center">Actions</th>
               </tr>
@@ -802,28 +889,50 @@ const JobDetail = () => {
             <tbody>
               {outsourced.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="table-cell text-center text-slate-500 dark:text-slate-400 py-6">
+                  <td colSpan="9" className="table-cell text-center text-slate-500 dark:text-slate-400 py-6">
                     No outsourced work logged yet
                   </td>
                 </tr>
               ) : (
-                outsourced.map((o) => (
-                  <tr key={o.id} className="border-b border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">
-                    <td className="table-cell font-medium text-slate-900 dark:text-white">{o.transaction_number}</td>
-                    <td className="table-cell text-slate-600 dark:text-slate-400">{o.partner_name}</td>
-                    <td className="table-cell text-slate-600 dark:text-slate-400 capitalize">{o.material_ownership?.replace('_', ' ')}</td>
-                    <td className="table-cell text-slate-600 dark:text-slate-400">{o.sheets_sent} / {o.sheets_returned}</td>
-                    <td className="table-cell text-right text-slate-900 dark:text-white">PKR {Number(o.processing_charges || 0).toLocaleString()}</td>
-                    <td className="table-cell">
-                      <span className="badge badge-blue capitalize">{o.status}</span>
-                    </td>
-                    <td className="table-cell text-center">
-                      <button onClick={() => setDeleteOutsourcedTarget(o)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg" title="Delete">
-                        <Trash2 size={16} className="text-red-600 dark:text-red-400" />
-                      </button>
-                    </td>
-                  </tr>
-                ))
+                outsourced.map((o) => {
+                  const amountPayable = o.amount_payable ?? Number(o.processing_charges || 0);
+                  const amountPaid = o.amount_paid ?? 0;
+                  const balanceDue = o.balance_due ?? Math.max(0, amountPayable - amountPaid);
+                  return (
+                    <tr key={o.id} className="border-b border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800">
+                      <td className="table-cell font-medium text-slate-900 dark:text-white">{o.transaction_number}</td>
+                      <td className="table-cell text-slate-600 dark:text-slate-400">{o.partner_name}</td>
+                      <td className="table-cell text-slate-600 dark:text-slate-400 capitalize">{o.material_ownership?.replace('_', ' ')}</td>
+                      <td className="table-cell text-slate-600 dark:text-slate-400">{o.sheets_sent} / {o.sheets_returned}</td>
+                      <td className="table-cell text-right text-slate-900 dark:text-white">PKR {amountPayable.toLocaleString()}</td>
+                      <td className="table-cell text-right text-green-600 dark:text-green-400">PKR {amountPaid.toLocaleString()}</td>
+                      <td className={`table-cell text-right font-medium ${balanceDue > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-500 dark:text-slate-400'}`}>
+                        PKR {balanceDue.toLocaleString()}
+                      </td>
+                      <td className="table-cell">
+                        <span className="badge badge-blue capitalize">{o.status}</span>
+                      </td>
+                      <td className="table-cell text-center">
+                        <div className="flex items-center justify-center gap-1">
+                          <button
+                            onClick={() => openPaymentModal(o)}
+                            disabled={balanceDue <= 0}
+                            className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed"
+                            title={balanceDue <= 0 ? 'Fully paid' : 'Record Payment'}
+                          >
+                            <DollarSign size={16} className="text-green-600 dark:text-green-400" />
+                          </button>
+                          <button onClick={() => setPaymentHistoryTarget(o)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg" title="Payment History">
+                            <ClipboardList size={16} className="text-slate-600 dark:text-slate-400" />
+                          </button>
+                          <button onClick={() => setDeleteOutsourcedTarget(o)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg" title="Delete">
+                            <Trash2 size={16} className="text-red-600 dark:text-red-400" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -1030,15 +1139,15 @@ const JobDetail = () => {
         </div>
       </Modal>
 
-      {/* Required Operations Modal */}
+      {/* Production Plan Modal (item 36) */}
       <Modal
         isOpen={showOperationsModal}
         onClose={() => setShowOperationsModal(false)}
-        title="Required Operations"
+        title="Production Plan"
       >
         <div className="space-y-4">
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Select only the operations this job actually needs. The job can only be marked Done once all of these are logged complete.
+            Select only the operations this job actually needs, in the sequence shown below. They'll show as Pending until work is logged and started. The job can only be marked Done once all of these are logged complete.
           </p>
           <div className="flex flex-wrap gap-2 max-h-56 overflow-y-auto rounded-xl border border-slate-200 p-2 dark:border-slate-700">
             {operations.length === 0 ? (
@@ -1113,9 +1222,30 @@ const JobDetail = () => {
             </select>
           </div>
 
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Operation (optional)</label>
+            <select
+              value={consumptionForm.operation_id}
+              onChange={(e) => setConsumptionForm({ ...consumptionForm, operation_id: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            >
+              <option value="">Not linked to a specific operation</option>
+              {(job?.required_operations || []).map((op) => (
+                <option key={op.id} value={op.id}>{op.name}</option>
+              ))}
+            </select>
+            {(!job?.required_operations || job.required_operations.length === 0) && (
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                No operations are assigned to this job yet - logging material use doesn't require one.
+              </p>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Used Qty</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Used Qty <span className="text-red-500">*</span>
+              </label>
               <Input
                 type="number"
                 min="0"
@@ -1235,11 +1365,13 @@ const JobDetail = () => {
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Paper Type</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Work / Material Description <span className="text-red-500">*</span>
+              </label>
               <Input
                 value={outsourcedForm.paper_type}
                 onChange={(e) => setOutsourcedForm({ ...outsourcedForm, paper_type: e.target.value })}
-                placeholder="e.g., Art Card"
+                placeholder="e.g., Art Card - lamination"
               />
             </div>
             <div>
@@ -1252,6 +1384,9 @@ const JobDetail = () => {
             </div>
           </div>
 
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Enter a quantity supplied, or sheets sent/returned <span className="text-red-500">*</span>
+          </p>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Qty Supplied</label>
@@ -1287,7 +1422,9 @@ const JobDetail = () => {
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Processing Charges (PKR)</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Processing Charges (PKR) <span className="text-red-500">*</span>
+              </label>
               <Input
                 type="number"
                 min="0"
@@ -1387,6 +1524,124 @@ const JobDetail = () => {
           <div className="flex justify-end gap-3 pt-2">
             <Button variant="secondary" onClick={() => setDeleteOutsourcedTarget(null)}>Cancel</Button>
             <Button variant="danger" onClick={handleDeleteOutsourced}>Delete</Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Record Vendor Payment Modal (item 32) */}
+      <Modal
+        isOpen={showPaymentModal}
+        onClose={() => setShowPaymentModal(false)}
+        title="Record Payment"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Settling <strong>{paymentTarget?.transaction_number}</strong> with <strong>{paymentTarget?.partner_name}</strong>.
+            Payable PKR {Number(paymentTarget?.amount_payable ?? paymentTarget?.processing_charges ?? 0).toLocaleString()},
+            already paid PKR {Number(paymentTarget?.amount_paid ?? 0).toLocaleString()}.
+          </p>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Amount (PKR) <span className="text-red-500">*</span>
+              </label>
+              <Input
+                type="number"
+                min="0"
+                value={paymentForm.amount}
+                onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
+                placeholder="0"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Payment Date</label>
+              <Input
+                type="date"
+                value={paymentForm.payment_date}
+                onChange={(e) => setPaymentForm({ ...paymentForm, payment_date: e.target.value })}
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Payment Method</label>
+              <select
+                value={paymentForm.payment_method}
+                onChange={(e) => setPaymentForm({ ...paymentForm, payment_method: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              >
+                <option value="cash">Cash</option>
+                <option value="check">Check</option>
+                <option value="bank_transfer">Bank Transfer</option>
+                <option value="credit_card">Credit Card</option>
+                <option value="online">Online</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Reference Number</label>
+              <Input
+                value={paymentForm.reference_number}
+                onChange={(e) => setPaymentForm({ ...paymentForm, reference_number: e.target.value })}
+                placeholder="optional"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Notes</label>
+            <textarea
+              value={paymentForm.notes}
+              onChange={(e) => setPaymentForm({ ...paymentForm, notes: e.target.value })}
+              rows={2}
+              className="w-full resize-none rounded-xl border border-slate-200 bg-white py-2.5 px-3 text-sm text-slate-900 shadow-sm focus:border-transparent focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            />
+          </div>
+          {paymentError && (
+            <div className="p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-sm text-red-800 dark:text-red-200">
+              {paymentError}
+            </div>
+          )}
+          <div className="flex flex-col-reverse gap-2 border-t border-slate-200 pt-4 dark:border-slate-700 sm:flex-row sm:justify-end">
+            <Button variant="secondary" onClick={() => setShowPaymentModal(false)} className="w-full sm:w-auto">
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={handleSavePayment} disabled={savingPayment} className="w-full sm:w-auto">
+              <Save size={16} className="mr-2" />
+              {savingPayment ? 'Saving...' : 'Record Payment'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Payment History Modal (item 32) */}
+      <Modal
+        isOpen={!!paymentHistoryTarget}
+        onClose={() => setPaymentHistoryTarget(null)}
+        title={`Payment History - ${paymentHistoryTarget?.transaction_number || ''}`}
+      >
+        <div className="space-y-3">
+          <div className="flex items-center justify-between text-sm text-slate-600 dark:text-slate-400">
+            <span>Payable: PKR {Number(paymentHistoryTarget?.amount_payable ?? paymentHistoryTarget?.processing_charges ?? 0).toLocaleString()}</span>
+            <span>Paid: PKR {Number(paymentHistoryTarget?.amount_paid ?? 0).toLocaleString()}</span>
+            <span>Balance: PKR {Number(paymentHistoryTarget?.balance_due ?? 0).toLocaleString()}</span>
+          </div>
+          {(!paymentHistoryTarget?.payments || paymentHistoryTarget.payments.length === 0) ? (
+            <p className="text-center text-slate-500 dark:text-slate-400 py-6">No payments recorded yet</p>
+          ) : (
+            <div className="divide-y divide-slate-200 dark:divide-slate-700">
+              {paymentHistoryTarget.payments.map((p) => (
+                <div key={p.id} className="py-2 flex items-center justify-between text-sm">
+                  <div>
+                    <p className="font-medium text-slate-900 dark:text-white">{p.payment_number}</p>
+                    <p className="text-slate-500 dark:text-slate-400 capitalize">{p.payment_method?.replace('_', ' ')} &middot; {formatDate(p.payment_date)}</p>
+                  </div>
+                  <p className="font-semibold text-green-600 dark:text-green-400">PKR {Number(p.amount || 0).toLocaleString()}</p>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex justify-end pt-2">
+            <Button variant="secondary" onClick={() => setPaymentHistoryTarget(null)}>Close</Button>
           </div>
         </div>
       </Modal>

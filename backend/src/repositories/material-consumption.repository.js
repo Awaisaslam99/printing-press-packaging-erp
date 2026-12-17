@@ -7,10 +7,11 @@ export class MaterialConsumptionRepository extends BaseRepository {
 
   async findByJob(jobId) {
     const query = `
-      SELECT mc.*, m.name as material_name, m.unit as material_unit, mp.purchase_number
+      SELECT mc.*, m.name as material_name, m.unit as material_unit, mp.purchase_number, o.name as operation_name
       FROM material_consumption mc
       JOIN materials m ON m.id = mc.material_id
       LEFT JOIN material_purchases mp ON mp.id = mc.purchase_id
+      LEFT JOIN operations o ON o.id = mc.operation_id
       WHERE mc.job_id = ? AND mc.deleted_at IS NULL
       ORDER BY mc.consumption_date DESC, mc.id DESC
     `;
@@ -33,11 +34,12 @@ export class MaterialConsumptionRepository extends BaseRepository {
     }
 
     const query = `
-      SELECT mc.*, m.name as material_name, m.unit as material_unit, j.job_number, mp.purchase_number
+      SELECT mc.*, m.name as material_name, m.unit as material_unit, j.job_number, mp.purchase_number, o.name as operation_name
       FROM material_consumption mc
       JOIN materials m ON m.id = mc.material_id
       JOIN jobs j ON j.id = mc.job_id
       LEFT JOIN material_purchases mp ON mp.id = mc.purchase_id
+      LEFT JOIN operations o ON o.id = mc.operation_id
       WHERE ${conditions.join(' AND ')}
       ORDER BY mc.consumption_date DESC, mc.id DESC
       LIMIT ? OFFSET ?

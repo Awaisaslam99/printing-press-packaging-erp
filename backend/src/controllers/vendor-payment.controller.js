@@ -37,11 +37,12 @@ export function getPayment(req, res) {
 export function getAllPayments(req, res) {
   return (async () => {
     try {
-      const { limit = 100, offset = 0, partnerId } = req.query;
+      const { limit = 100, offset = 0, partnerId, outsourcedTransactionId } = req.query;
       const payments = await getVendorPaymentService().getAllPayments({
         limit: parseInt(limit, 10),
         offset: parseInt(offset, 10),
-        partnerId: partnerId ? parseInt(partnerId, 10) : null
+        partnerId: partnerId ? parseInt(partnerId, 10) : null,
+        outsourcedTransactionId: outsourcedTransactionId ? parseInt(outsourcedTransactionId, 10) : null
       });
       return res.status(200).json({ success: true, message: 'Vendor payments retrieved successfully', data: payments });
     } catch (error) {

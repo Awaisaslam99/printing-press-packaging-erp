@@ -2,6 +2,7 @@ import { OutsourcedTransactionRepository } from '../repositories/outsourced-tran
 import { PartnerRepository } from '../repositories/partner.repository.js';
 import { JobRepository } from '../repositories/job.repository.js';
 import { MaterialRepository } from '../repositories/material.repository.js';
+import { VendorPaymentRepository } from '../repositories/vendor-payment.repository.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import logger from '../config/logger.js';
 
@@ -11,11 +12,44 @@ export class OutsourcedTransactionService {
     this.partnerRepository = new PartnerRepository();
     this.jobRepository = new JobRepository();
     this.materialRepository = new MaterialRepository();
+    this.paymentRepository = new VendorPaymentRepository();
   }
 
+  // Item 32: "payable" is the processing charge, "paid" is only the payments
+  // explicitly linked to this transaction (not the partner's whole ledger),
+  // and "balance" is what's clearly still owed on this specific charge.
+  async withPaymentSummary(transaction) {
+    if (!transaction) return transaction;
+    const payments = await this.paymentRepository.findByOutsourcedTransaction(transaction.id);
+    const amountPaid = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+    const amountPayable = Number(transaction.processing_charges || 0);
+    return {
+      ...transaction,
+      payments,
+      amount_payable: amountPayable,
+      amount_paid: amountPaid,
+      balance_due: Math.max(0, amountPayable - amountPaid)
+    };
+  }
+
+  // Item 33: the Log Outsourced Work form let essential fields through blank.
+  // Job, partner, transaction date, a work/material description, the
+  // quantity or sent/returned detail, and charges are all required here;
+  // everything else (GSM, notes, actual consumption/wastage) stays optional.
   async createTransaction(data, userId) {
     if (!data || !data.partner_id || !data.job_id || !data.date_sent) {
       throw new ValidationError('Partner, job and date sent are required');
+    }
+    if (!data.paper_type || !String(data.paper_type).trim()) {
+      throw new ValidationError('Work/material description is required');
+    }
+    if (data.processing_charges === undefined || data.processing_charges === null || data.processing_charges === '') {
+      throw new ValidationError('Processing charges are required');
+    }
+    const hasQuantity = Number(data.quantity_supplied || 0) > 0;
+    const hasSheets = Number(data.sheets_sent || 0) > 0 || Number(data.sheets_returned || 0) > 0;
+    if (!hasQuantity && !hasSheets) {
+      throw new ValidationError('Quantity supplied or sheets sent/returned is required');
     }
 
     const partner = await this.partnerRepository.findById(data.partner_id);
@@ -59,15 +93,17 @@ export class OutsourcedTransactionService {
   async getTransaction(id) {
     const transaction = await this.transactionRepository.findById(id);
     if (!transaction) throw new NotFoundError('Outsourced transaction');
-    return transaction;
+    return this.withPaymentSummary(transaction);
   }
 
   async getByJob(jobId) {
-    return this.transactionRepository.findByJob(jobId);
+    const transactions = await this.transactionRepository.findByJob(jobId);
+    return Promise.all(transactions.map((t) => this.withPaymentSummary(t)));
   }
 
   async getAllTransactions(options = {}) {
-    return this.transactionRepository.search(options);
+    const transactions = await this.transactionRepository.search(options);
+    return Promise.all(transactions.map((t) => this.withPaymentSummary(t)));
   }
 
   async updateTransaction(id, data) {

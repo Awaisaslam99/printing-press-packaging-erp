@@ -65,6 +65,9 @@ const Invoices = () => {
     tax_percent: 0,
     status: 'Unpaid',
     notes: '',
+    // BRD §4: advance balance use against an invoice must be an explicit
+    // allocation, never automatic - unchecked by default.
+    applyAdvanceBalance: false,
     items: [{ description: '', quantity: 1, unit_price: 0 }]
   });
   // Completed, not-yet-invoiced jobs for the currently selected business
@@ -653,6 +656,7 @@ const Invoices = () => {
       tax_percent: 0,
       status: 'Unpaid',
       notes: '',
+      applyAdvanceBalance: false,
       items: [
         { description: '', quantity: 1, unit_price: 0 }
       ]
@@ -1621,7 +1625,7 @@ const Invoices = () => {
                         checked={formData.invoice_type === 'business'}
                         onChange={(e) => {
                           console.log('Business invoice selected:', e.target.value);
-                          setFormData({ ...formData, invoice_type: e.target.value, customer_id: '', customer_name: undefined, customer_mobile: undefined, job_id: null });
+                          setFormData({ ...formData, invoice_type: e.target.value, customer_id: '', customer_name: undefined, customer_mobile: undefined, job_id: null, applyAdvanceBalance: false });
                         }}
                         className="w-4 h-4 text-primary-600 border-gray-300 focus:ring-primary-500 focus:ring-2"
                       />
@@ -1640,7 +1644,7 @@ const Invoices = () => {
                         checked={formData.invoice_type === 'walk-through'}
                         onChange={(e) => {
                           console.log('Customer invoice selected:', e.target.value);
-                          setFormData({ ...formData, invoice_type: e.target.value, customer_id: '', customer_name: '', customer_mobile: '', job_id: null });
+                          setFormData({ ...formData, invoice_type: e.target.value, customer_id: '', customer_name: '', customer_mobile: '', job_id: null, applyAdvanceBalance: false });
                         }}
                         className="w-4 h-4 text-primary-600 border-gray-300 focus:ring-primary-500 focus:ring-2"
                       />
@@ -1659,7 +1663,7 @@ const Invoices = () => {
                         checked={formData.invoice_type === 'temporary'}
                         onChange={(e) => {
                           console.log('Temporary invoice selected:', e.target.value);
-                          setFormData({ ...formData, invoice_type: e.target.value, customer_id: '', customer_name: '', customer_mobile: '', job_id: null });
+                          setFormData({ ...formData, invoice_type: e.target.value, customer_id: '', customer_name: '', customer_mobile: '', job_id: null, applyAdvanceBalance: false });
                         }}
                         className="w-4 h-4 text-primary-600 border-gray-300 focus:ring-primary-500 focus:ring-2"
                       />
@@ -1727,6 +1731,27 @@ const Invoices = () => {
                           )}
                         </div>
                       )}
+
+                      {formData.customer_id && (() => {
+                        const selectedCustomer = customers.find((c) => c.id === parseInt(formData.customer_id, 10));
+                        const advanceBalance = Number(selectedCustomer?.advance_balance || 0);
+                        if (advanceBalance <= 0) return null;
+                        return (
+                          <div className="mt-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-800 dark:bg-emerald-900/20">
+                            <input
+                              type="checkbox"
+                              id="applyAdvanceBalance"
+                              checked={formData.applyAdvanceBalance}
+                              onChange={(e) => setFormData({ ...formData, applyAdvanceBalance: e.target.checked })}
+                              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500"
+                            />
+                            <label htmlFor="applyAdvanceBalance" className="text-sm text-emerald-800 dark:text-emerald-300">
+                              Apply this customer's available advance balance (PKR {advanceBalance.toLocaleString()}) to this invoice.
+                              Left unchecked, the advance stays untouched on their account.
+                            </label>
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
                 </>

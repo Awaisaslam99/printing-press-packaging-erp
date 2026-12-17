@@ -50,6 +50,25 @@ export class PaymentService {
 
       try {
         const amount = Number(data.amount);
+        const referenceNumber = data.reference_number && data.reference_number.trim() ? data.reference_number.trim() : null;
+
+        // Item 37: guard against an accidental double-submit (double-click,
+        // a retried request) posting the same payment twice. This runs
+        // after BEGIN IMMEDIATE, which already holds SQLite's write lock,
+        // so a second concurrent request can't slip its own duplicate in
+        // between this check and the INSERT below.
+        const duplicate = await this.db.prepare(`
+          SELECT id FROM payments
+          WHERE customer_id = ? AND amount = ? AND payment_date = ? AND payment_method = ?
+            AND reference_number IS ?
+            AND invoice_id IS ?
+            AND deleted_at IS NULL
+            AND created_at >= datetime('now', '-30 seconds')
+        `).get(data.customer_id, amount, data.payment_date, data.payment_method, referenceNumber, data.invoice_id || null);
+        if (duplicate) {
+          throw new ValidationError('This looks like a duplicate of a payment just recorded for this customer - check Payment History before resubmitting.');
+        }
+
         const paymentNumber = await this.generatePaymentNumber(data.payment_date);
 
         // A payment is ONE ledger entry, never auto-split across invoices.
@@ -74,7 +93,7 @@ export class PaymentService {
           amount,
           payment_date: data.payment_date,
           payment_method: data.payment_method,
-          reference_number: data.reference_number && data.reference_number.trim() ? data.reference_number.trim() : null,
+          reference_number: referenceNumber,
           notes: data.notes && data.notes.trim() ? data.notes.trim() : null,
           status: 'completed',
           reconciled: 0,
@@ -83,15 +102,14 @@ export class PaymentService {
 
         const payment = await this.paymentRepository.create(paymentData);
 
-        if (targetInvoice) {
-          const invoiceDue = Number(targetInvoice.amount_due || 0);
-          const amountApplied = Math.min(amount, invoiceDue);
-          const overflow = amount - amountApplied;
-
-          const newAmountPaid = Number(targetInvoice.amount_paid || 0) + amountApplied;
-          const newAmountDue = Math.max(Number(targetInvoice.total_amount || 0) - newAmountPaid, 0);
+        // Applies part of this payment to one invoice, keeping the invoice's
+        // own paid/due/status fields and the payment_allocations audit trail
+        // (used to reverse this precisely on delete) in the same transaction.
+        const allocateToInvoice = async (invoice, amountToApply) => {
+          const newAmountPaid = Number(invoice.amount_paid || 0) + amountToApply;
+          const newAmountDue = Math.max(Number(invoice.total_amount || 0) - newAmountPaid, 0);
           const newPaymentStatus = newAmountDue <= 0 ? 'paid' : 'partially_paid';
-          const newStatus = newAmountDue <= 0 ? 'paid' : targetInvoice.status;
+          const newStatus = newAmountDue <= 0 ? 'paid' : invoice.status;
 
           await this.db.prepare(`
             UPDATE invoices
@@ -99,25 +117,37 @@ export class PaymentService {
                 status = ?,
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
-          `).run(newAmountPaid, newAmountDue, newPaymentStatus, newStatus, targetInvoice.id);
+          `).run(newAmountPaid, newAmountDue, newPaymentStatus, newStatus, invoice.id);
 
-          logger.info(`Updated invoice ${targetInvoice.id}: paid=${newAmountPaid}, due=${newAmountDue}, status=${newStatus}`);
+          await this.db.prepare(
+            `INSERT INTO payment_allocations (payment_id, invoice_id, amount) VALUES (?, ?, ?)`
+          ).run(payment.id, invoice.id, amountToApply);
 
-          // Only the part that doesn't fit on the selected invoice becomes
-          // an advance balance - it is never pushed onto other invoices.
-          if (overflow > 0) {
-            await this.db.prepare(
-              `UPDATE customers SET advance_balance = advance_balance + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
-            ).run(overflow, data.customer_id);
-            logger.info(`Payment ${paymentNumber} exceeded invoice ${targetInvoice.id} due by ${overflow}; added to advance balance`);
+          logger.info(`Updated invoice ${invoice.id}: paid=${newAmountPaid}, due=${newAmountDue}, status=${newStatus}`);
+        };
+
+        // BRD Section 4 (mandatory payment rule): a payment is ONE ledger
+        // entry and must never be auto-split across invoices. Allocation to
+        // an invoice only happens when the caller explicitly selects one;
+        // any amount not allocated to that one chosen invoice is an
+        // unallocated receipt against the customer (advance balance) -
+        // never silently distributed across the customer's other invoices.
+        let remaining = amount;
+
+        if (targetInvoice) {
+          const invoiceDue = Number(targetInvoice.amount_due || 0);
+          const amountApplied = Math.min(remaining, invoiceDue);
+          if (amountApplied > 0) {
+            await allocateToInvoice(targetInvoice, amountApplied);
+            remaining -= amountApplied;
           }
-        } else {
-          // General customer payment with no invoice selected: unallocated
-          // receipt, kept as a single advance-balance credit.
+        }
+
+        if (remaining > 0) {
           await this.db.prepare(
             `UPDATE customers SET advance_balance = advance_balance + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
-          ).run(amount, data.customer_id);
-          logger.info(`Recorded unallocated payment ${paymentNumber} of ${amount} for customer ${data.customer_id}`);
+          ).run(remaining, data.customer_id);
+          logger.info(`Payment ${paymentNumber}: ${remaining} recorded as unallocated advance balance for customer ${data.customer_id}`);
         }
 
         // Commit transaction
@@ -297,31 +327,51 @@ export class PaymentService {
 
       // Deleting a payment must reverse what it did - otherwise the invoice
       // (or the customer's advance balance) keeps showing money as received
-      // that no longer has a payment record behind it.
+      // that no longer has a payment record behind it. Item 37: this now
+      // reverses every invoice a payment actually settled (payment_allocations),
+      // not just a single invoice_id.
       const amount = Number(payment.amount || 0);
 
-      if (payment.invoice_id) {
-        const invoice = await this.db.prepare('SELECT * FROM invoices WHERE id = ?').get(payment.invoice_id);
-        if (invoice) {
-          const newAmountPaid = Math.max(Number(invoice.amount_paid || 0) - amount, 0);
-          const newAmountDue = Math.max(Number(invoice.total_amount || 0) - newAmountPaid, 0);
-          const newPaymentStatus = newAmountDue <= 0 ? 'paid' : (newAmountPaid > 0 ? 'partially_paid' : 'unpaid');
-          const newStatus = newPaymentStatus === 'paid' ? 'paid' : (invoice.status === 'paid' ? 'draft' : invoice.status);
+      const allocations = await this.db.prepare('SELECT * FROM payment_allocations WHERE payment_id = ?').all(paymentId);
+      let allocatedTotal = 0;
 
-          await this.db.prepare(`
-            UPDATE invoices
-            SET amount_paid = ?, amount_due = ?, payment_status = ?, status = ?, updated_at = CURRENT_TIMESTAMP
-            WHERE id = ?
-          `).run(newAmountPaid, newAmountDue, newPaymentStatus, newStatus, invoice.id);
+      const reverseInvoiceAllocation = async (invoiceId, allocAmount) => {
+        const invoice = await this.db.prepare('SELECT * FROM invoices WHERE id = ?').get(invoiceId);
+        if (!invoice) return;
+        const newAmountPaid = Math.max(Number(invoice.amount_paid || 0) - allocAmount, 0);
+        const newAmountDue = Math.max(Number(invoice.total_amount || 0) - newAmountPaid, 0);
+        const newPaymentStatus = newAmountDue <= 0 ? 'paid' : (newAmountPaid > 0 ? 'partially_paid' : 'unpaid');
+        const newStatus = newPaymentStatus === 'paid' ? 'paid' : (invoice.status === 'paid' ? 'draft' : invoice.status);
 
-          logger.info(`Reversed payment ${paymentId} on invoice ${invoice.id}: paid=${newAmountPaid}, due=${newAmountDue}`);
+        await this.db.prepare(`
+          UPDATE invoices
+          SET amount_paid = ?, amount_due = ?, payment_status = ?, status = ?, updated_at = CURRENT_TIMESTAMP
+          WHERE id = ?
+        `).run(newAmountPaid, newAmountDue, newPaymentStatus, newStatus, invoice.id);
+
+        logger.info(`Reversed payment ${paymentId} allocation of ${allocAmount} on invoice ${invoice.id}`);
+      };
+
+      if (allocations.length > 0) {
+        for (const allocation of allocations) {
+          await reverseInvoiceAllocation(allocation.invoice_id, Number(allocation.amount || 0));
+          allocatedTotal += Number(allocation.amount || 0);
         }
-      } else {
-        // Unallocated receipt: reverse the advance balance it had credited.
+      } else if (payment.invoice_id) {
+        // Legacy payment recorded before payment_allocations existed - it
+        // only ever touched this one invoice_id for its full amount.
+        await reverseInvoiceAllocation(payment.invoice_id, amount);
+        allocatedTotal = amount;
+      }
+
+      // Whatever wasn't allocated to a specific invoice was credited to the
+      // customer's advance balance - reverse that part too.
+      const unallocatedRemainder = Math.max(amount - allocatedTotal, 0);
+      if (unallocatedRemainder > 0) {
         await this.db.prepare(
           `UPDATE customers SET advance_balance = MAX(advance_balance - ?, 0), updated_at = CURRENT_TIMESTAMP WHERE id = ?`
-        ).run(amount, payment.customer_id);
-        logger.info(`Reversed unallocated payment ${paymentId}: removed ${amount} from customer ${payment.customer_id} advance balance`);
+        ).run(unallocatedRemainder, payment.customer_id);
+        logger.info(`Reversed payment ${paymentId}: removed ${unallocatedRemainder} from customer ${payment.customer_id} advance balance`);
       }
 
       await this.paymentRepository.delete(paymentId);

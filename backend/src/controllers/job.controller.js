@@ -48,14 +48,15 @@ export function getJobByNumber(req, res) {
 export function getAllJobs(req, res) {
   return (async () => {
     try {
-      const { limit = 100, offset = 0, status, customerId, term, unbilled } = req.query;
+      const { limit = 100, offset = 0, status, customerId, term, unbilled, includeInvoiced } = req.query;
       const jobs = await getJobService().getAllJobs({
         limit: parseInt(limit, 10),
         offset: parseInt(offset, 10),
         status: status || '',
         customerId: customerId ? parseInt(customerId, 10) : null,
         term: term || '',
-        unbilled: unbilled === 'true' || unbilled === '1'
+        unbilled: unbilled === 'true' || unbilled === '1',
+        includeInvoiced: includeInvoiced === 'true' || includeInvoiced === '1'
       });
       return res.status(200).json({ success: true, message: 'Jobs retrieved successfully', data: jobs });
     } catch (error) {

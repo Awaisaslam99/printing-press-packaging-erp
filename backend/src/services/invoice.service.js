@@ -218,8 +218,11 @@ export class InvoiceService {
         }
       }
 
-      // Check for customer advance balance and automatically apply it
-      if (invoiceType === 'business' && customerId) {
+      // BRD §4 / design note: advance use against an invoice must be an
+      // explicit allocation, never automatic or hidden - only apply it when
+      // the caller explicitly asked to (e.g. a checked "Apply advance
+      // balance" box in the invoice form), not on every business invoice.
+      if (invoiceType === 'business' && customerId && data.applyAdvanceBalance) {
         const db = (await import('../config/database.js')).getDatabase();
         const dbCustomer = await db.prepare('SELECT advance_balance FROM customers WHERE id = ?').get(customerId);
         if (dbCustomer && dbCustomer.advance_balance > 0) {
@@ -227,9 +230,12 @@ export class InvoiceService {
           
           if (amountToApply > 0) {
             const paymentNumber = `ADV-${Date.now().toString().slice(-6)}`;
+            // payment_method is constrained to cash/check/bank_transfer/
+            // credit_card/online/other at the DB level (migration 009) -
+            // 'Advance Balance' would violate that CHECK and throw.
             await db.prepare(`
-              INSERT INTO payments (payment_number, invoice_id, customer_id, amount, payment_date, payment_method, status, created_by)
-              VALUES (?, ?, ?, ?, DATE('now'), 'Advance Balance', 'completed', ?)
+              INSERT INTO payments (payment_number, invoice_id, customer_id, amount, payment_date, payment_method, reference_number, status, created_by)
+              VALUES (?, ?, ?, ?, DATE('now'), 'other', 'Advance balance applied', 'completed', ?)
             `).run(paymentNumber, invoice.id, customerId, amountToApply, userId);
 
             await db.prepare('UPDATE customers SET advance_balance = advance_balance - ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
@@ -261,7 +267,11 @@ export class InvoiceService {
       }
 
       if (job && invoice.id) {
-        await this.jobRepository.update(job.id, { invoice_id: invoice.id });
+        // Item 31: once a job is billed it's closed - invoice_id keeps the
+        // link, and status 'invoiced' drops it out of the default Active
+        // Jobs view (job.repository.js search()) without deleting anything;
+        // its production history and costing stay exactly as they were.
+        await this.jobRepository.update(job.id, { invoice_id: invoice.id, status: 'invoiced' });
         logger.info(`Linked job ${job.job_number} to invoice ${invoiceNumber}`);
       }
 

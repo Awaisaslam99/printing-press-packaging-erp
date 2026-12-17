@@ -11,7 +11,7 @@ export class JobRepository extends BaseRepository {
   }
 
   async search(options = {}) {
-    const { limit = 100, offset = 0, status = '', customerId = null, term = '', unbilled = false } = options;
+    const { limit = 100, offset = 0, status = '', customerId = null, term = '', unbilled = false, includeInvoiced = false } = options;
 
     const conditions = ['j.deleted_at IS NULL'];
     const params = [];
@@ -19,6 +19,11 @@ export class JobRepository extends BaseRepository {
     if (status) {
       conditions.push('j.status = ?');
       params.push(status);
+    } else if (!includeInvoiced) {
+      // Item 31: once a job is invoiced it is closed - keep it out of the
+      // default Active Jobs view (it's still reachable by filtering for the
+      // "invoiced" status, or passing includeInvoiced explicitly).
+      conditions.push("j.status != 'invoiced'");
     }
 
     if (customerId) {
