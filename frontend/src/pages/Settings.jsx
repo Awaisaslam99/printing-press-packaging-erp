@@ -15,9 +15,6 @@ import {
   History,
   Zap,
   FileText,
-  CheckCircle,
-  XCircle,
-  AlertCircle,
   Trash2,
   Settings2,
   BarChart3,
@@ -27,8 +24,10 @@ import {
 } from 'lucide-react';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
+import Select from '../components/ui/Select';
 import { useAuthStore } from '../store/authStore';
 import Modal from '../components/ui/Modal';
+import { useToast } from '../components/ui/ToastProvider';
 
 const RESET_CONFIRM_TEXT = 'RESET DATABASE';
 const RESTORE_CONFIRM_TEXT = 'RESTORE DATABASE';
@@ -48,10 +47,9 @@ function formatBytes(bytes) {
 const Settings = () => {
   const { user, getAuthHeader } = useAuthStore();
   const isAdmin = user?.role === 'admin';
+  const toast = useToast();
 
   const [isLoading, setIsLoading] = useState(false);
-  const [message, setMessage] = useState('');
-  const [messageType, setMessageType] = useState('info');
   const [activeTab, setActiveTab] = useState('overview');
 
   const [backups, setBackups] = useState([]);
@@ -102,18 +100,15 @@ const Settings = () => {
       const contentType = response.headers.get('content-type') || '';
       if (contentType.includes('application/json')) {
         const data = await response.json();
-        setMessageType('error');
-        setMessage(data?.message || 'Request failed');
+        toast.error(data?.message || 'Request failed');
         return data?.message || 'Request failed';
       }
 
       const text = await response.text();
-      setMessageType('error');
-      setMessage(text || 'Request failed');
+      toast.error(text || 'Request failed');
       return text || 'Request failed';
     } catch (_) {
-      setMessageType('error');
-      setMessage('Request failed');
+      toast.error('Request failed');
       return 'Request failed';
     }
   };
@@ -186,8 +181,7 @@ const Settings = () => {
 
   const createBackup = async () => {
     setIsLoading(true);
-    setMessageType('info');
-    setMessage('Creating backup...');
+    const progressId = toast.info('Creating backup...', 0);
 
     try {
       const response = await fetch('/api/settings/db/backups', {
@@ -195,18 +189,18 @@ const Settings = () => {
         headers: { 'Content-Type': 'application/json', ...getAuthHeader() }
       });
 
+      toast.dismiss(progressId);
       if (!response.ok) {
         await setApiMessageFromResponse(response);
         return;
       }
 
       const result = await response.json();
-      setMessageType('success');
-      setMessage(`Backup created: ${result?.data?.filename || ''}`);
+      toast.success(`Backup created: ${result?.data?.filename || ''}`);
       await loadBackups();
     } catch (error) {
-      setMessageType('error');
-      setMessage(error.message || 'Failed to create backup');
+      toast.dismiss(progressId);
+      toast.error(error.message || 'Failed to create backup');
     } finally {
       setIsLoading(false);
     }
@@ -215,8 +209,7 @@ const Settings = () => {
   const downloadBackup = async (backup) => {
     if (!backup?.id) return;
     setIsLoading(true);
-    setMessageType('info');
-    setMessage('Downloading backup...');
+    const progressId = toast.info('Downloading backup...', 0);
 
     try {
       const response = await fetch(`/api/settings/db/backups/${backup.id}/download`, {
@@ -224,12 +217,14 @@ const Settings = () => {
       });
 
       if (!response.ok) {
+        toast.dismiss(progressId);
         await setApiMessageFromResponse(response);
         return;
       }
 
       const contentType = response.headers.get('content-type') || '';
       if (contentType.includes('application/json')) {
+        toast.dismiss(progressId);
         await setApiMessageFromResponse(response);
         return;
       }
@@ -244,11 +239,11 @@ const Settings = () => {
       a.remove();
       window.URL.revokeObjectURL(url);
 
-      setMessageType('success');
-      setMessage('Backup download started');
+      toast.dismiss(progressId);
+      toast.success('Backup download started');
     } catch (error) {
-      setMessageType('error');
-      setMessage(error.message || 'Download failed (network error)');
+      toast.dismiss(progressId);
+      toast.error(error.message || 'Download failed (network error)');
     } finally {
       setIsLoading(false);
     }
@@ -263,8 +258,7 @@ const Settings = () => {
     if (!canReset) return;
 
     setIsLoading(true);
-    setMessageType('info');
-    setMessage('Resetting database...');
+    const progressId = toast.info('Resetting database...', 0);
 
     try {
       const response = await fetch('/api/settings/db/reset', {
@@ -277,14 +271,14 @@ const Settings = () => {
         })
       });
 
+      toast.dismiss(progressId);
       if (!response.ok) {
         await setApiMessageFromResponse(response);
         return;
       }
 
       const result = await response.json();
-      setMessageType('success');
-      setMessage(`Database reset completed (pre-reset backup id: ${result?.data?.preResetBackupId || '-'})`);
+      toast.success(`Database reset completed (pre-reset backup id: ${result?.data?.preResetBackupId || '-'})`);
 
       setResetStates({
         resetMode: 'factory',
@@ -293,8 +287,8 @@ const Settings = () => {
       });
       await reloadAll();
     } catch (error) {
-      setMessageType('error');
-      setMessage(error.message || 'Reset failed (network error)');
+      toast.dismiss(progressId);
+      toast.error(error.message || 'Reset failed (network error)');
     } finally {
       setIsLoading(false);
     }
@@ -304,8 +298,7 @@ const Settings = () => {
     if (!backupSettings) return;
 
     setIsLoading(true);
-    setMessageType('info');
-    setMessage('Updating schedule...');
+    const progressId = toast.info('Updating schedule...', 0);
 
     try {
       const response = await fetch('/api/settings/db/backup-settings', {
@@ -314,6 +307,7 @@ const Settings = () => {
         body: JSON.stringify(backupSettings)
       });
 
+      toast.dismiss(progressId);
       if (!response.ok) {
         await setApiMessageFromResponse(response);
         return;
@@ -321,11 +315,10 @@ const Settings = () => {
 
       const result = await response.json();
       setBackupSettings(result.data);
-      setMessageType('success');
-      setMessage('Schedule updated');
+      toast.success('Schedule updated');
     } catch (error) {
-      setMessageType('error');
-      setMessage(error.message || 'Schedule update failed');
+      toast.dismiss(progressId);
+      toast.error(error.message || 'Schedule update failed');
     } finally {
       setIsLoading(false);
     }
@@ -340,8 +333,7 @@ const Settings = () => {
     if (!canRestore) return;
 
     setIsLoading(true);
-    setMessageType('info');
-    setMessage('Restoring database...');
+    const progressId = toast.info('Restoring database...', 0);
 
     try {
       const form = new FormData();
@@ -360,6 +352,7 @@ const Settings = () => {
         body: form
       });
 
+      toast.dismiss(progressId);
       if (!response.ok) {
         await setApiMessageFromResponse(response);
         return;
@@ -367,8 +360,7 @@ const Settings = () => {
 
       await response.json();
 
-      setMessageType('success');
-      setMessage('Database restored successfully');
+      toast.success('Database restored successfully');
 
       setRestoreStates({
         restoreConfirmText: '',
@@ -378,8 +370,8 @@ const Settings = () => {
       });
       await reloadAll();
     } catch (error) {
-      setMessageType('error');
-      setMessage(error.message || 'Restore failed (network error)');
+      toast.dismiss(progressId);
+      toast.error(error.message || 'Restore failed (network error)');
     } finally {
       setIsLoading(false);
     }
@@ -395,8 +387,7 @@ const Settings = () => {
     if (!isAdmin) return;
 
     setIsLoading(true);
-    setMessageType('info');
-    setMessage('Optimizing database...');
+    const progressId = toast.info('Optimizing database...', 0);
 
     try {
       const response = await fetch('/api/settings/db/optimize', {
@@ -405,6 +396,7 @@ const Settings = () => {
         body: JSON.stringify({ includeAnalyze: optIncludeAnalyze })
       });
 
+      toast.dismiss(progressId);
       if (!response.ok) {
         await setApiMessageFromResponse(response);
         return;
@@ -415,12 +407,11 @@ const Settings = () => {
       const after = result?.data?.sizeAfterBytes;
       const saved = typeof before === 'number' && typeof after === 'number' ? before - after : null;
 
-      setMessageType('success');
-      setMessage(`Optimization completed${saved !== null ? ` (saved ${formatBytes(saved)})` : ''}`);
+      toast.success(`Optimization completed${saved !== null ? ` (saved ${formatBytes(saved)})` : ''}`);
       await Promise.all([loadDbHealth(), loadOptimizationLogs()]);
     } catch (error) {
-      setMessageType('error');
-      setMessage(error.message || 'Optimization failed (network error)');
+      toast.dismiss(progressId);
+      toast.error(error.message || 'Optimization failed (network error)');
     } finally {
       setIsLoading(false);
     }
@@ -453,26 +444,6 @@ const Settings = () => {
           </div>
         </div>
       </div>
-
-      {/* Alert Messages */}
-      {message && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
-          <div className={`p-4 rounded-xl border shadow-sm ${
-            messageType === 'success'
-              ? 'bg-green-50 border-green-200 text-green-800 dark:bg-green-900/20 dark:border-green-800/30 dark:text-green-400'
-              : messageType === 'error'
-                ? 'bg-red-50 border-red-200 text-red-800 dark:bg-red-900/20 dark:border-red-800/30 dark:text-red-400'
-                : 'bg-blue-50 border-blue-200 text-blue-800 dark:bg-blue-900/20 dark:border-blue-800/30 dark:text-blue-400'
-          }`}>
-            <div className="flex items-center gap-3">
-              {messageType === 'success' && <CheckCircle className="w-5 h-5" />}
-              {messageType === 'error' && <XCircle className="w-5 h-5" />}
-              {messageType === 'info' && <AlertCircle className="w-5 h-5" />}
-              <span className="font-medium">{message}</span>
-            </div>
-          </div>
-        </div>
-      )}
 
       {!isAdmin && (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
@@ -811,15 +782,15 @@ const Settings = () => {
                   <div className="space-y-4">
                     <div>
                       <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Reset Mode</label>
-                      <select
-                        className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                      <Select
                         value={resetStates.resetMode}
-                        onChange={(e) => setResetStates(prev => ({ ...prev, resetMode: e.target.value }))}
+                        onChange={(v) => setResetStates(prev => ({ ...prev, resetMode: v }))}
                         disabled={isLoading}
-                      >
-                        <option value="factory">Factory Reset (preserves core data)</option>
-                        <option value="full">Full Reset (complete wipe)</option>
-                      </select>
+                        options={[
+                          { value: 'factory', label: 'Factory Reset (preserves core data)' },
+                          { value: 'full', label: 'Full Reset (complete wipe)' }
+                        ]}
+                      />
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

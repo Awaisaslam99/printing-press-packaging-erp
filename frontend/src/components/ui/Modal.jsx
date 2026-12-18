@@ -1,7 +1,13 @@
 import { motion } from 'framer-motion';
 import { X } from 'lucide-react';
 
-const Modal = ({ isOpen, onClose, title, children }) => {
+const SIZES = {
+  md: 'max-w-lg',
+  lg: 'max-w-2xl',
+  xl: 'max-w-4xl'
+};
+
+const Modal = ({ isOpen, onClose, title, children, size = 'md' }) => {
   if (!isOpen) return null;
 
   return (
@@ -22,7 +28,7 @@ const Modal = ({ isOpen, onClose, title, children }) => {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
           transition={{ duration: 0.2 }}
-          className="relative w-full max-w-lg rounded-lg bg-white dark:bg-slate-900 shadow-xl"
+          className={`relative w-full ${SIZES[size] || SIZES.md} rounded-lg bg-white dark:bg-slate-900 shadow-xl`}
         >
           {/* Header */}
           <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 p-6">

@@ -5,11 +5,14 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Plus, Search, MoreVertical, Eye, X, Edit, Trash2, FileText, Package, Calculator, Printer, Building2, Users, ShoppingCart, CreditCard, DollarSign, CheckCircle, Calendar, Filter, TrendingUp, AlertCircle, BarChart2 } from 'lucide-react';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
+import Select from '../components/ui/Select';
+import Modal from '../components/ui/Modal';
 import PaymentModal from '../components/PaymentModal';
 import { invoiceService } from '../services/invoiceService';
 import { customerService } from '../services/customerService';
 import { paymentService } from '../services/paymentService';
 import { jobService } from '../services/jobService';
+import { sanitizeNameInput, sanitizePhoneInput } from '../utils/inputSanitize';
 import invoiceHeader1Image from '../images/invoice_header1.jpg';
 import invoiceHeader2Image from '../images/invoice_header2.jpg';
 import invoiceHeader3Image from '../images/invoice_header3.jpg';
@@ -18,10 +21,14 @@ import invoiceBrandHeaderImage from '../images/invoice_header.jpg';
 import invoiceHeader1Css from '../styles/InvoiceHeader1.css?raw';
 import invoiceHeader2Css from '../styles/InvoiceHeader2.css?raw';
 import invoiceHeader3Css from '../styles/InvoiceHeader3.css?raw';
+import { useToast } from '../components/ui/ToastProvider';
+import { useConfirm } from '../components/ui/ConfirmProvider';
 
 const Invoices = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const toast = useToast();
+  const confirm = useConfirm();
   const [searchTerm, setSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(20);
@@ -429,25 +436,25 @@ const Invoices = () => {
       
       // Validate form based on invoice type
       if (formData.invoice_type === 'business' && !formData.customer_id) {
-        alert('Please select a business customer');
+        toast.error('Please select a business customer');
         return;
       }
       if (formData.invoice_type === 'walk-through' && (!formData.customer_name || !formData.customer_mobile)) {
-        alert('Please enter customer name and mobile number for walk-in customer');
+        toast.error('Please enter customer name and mobile number for walk-in customer');
         return;
       }
       if (formData.invoice_type === 'temporary' && (!formData.customer_name || !formData.customer_mobile)) {
-        alert('Please enter customer name and mobile number for temporary invoice');
+        toast.error('Please enter customer name and mobile number for temporary invoice');
         return;
       }
-      
+
       // Additional validation for empty strings
       if (formData.invoice_type === 'walk-through' && (formData.customer_name.trim() === '' || formData.customer_mobile.trim() === '')) {
-        alert('Customer name and mobile number cannot be empty');
+        toast.error('Customer name and mobile number cannot be empty');
         return;
       }
       if (formData.invoice_type === 'temporary' && (formData.customer_name.trim() === '' || formData.customer_mobile.trim() === '')) {
-        alert('Customer name and mobile number cannot be empty');
+        toast.error('Customer name and mobile number cannot be empty');
         return;
       }
       
@@ -457,7 +464,7 @@ const Invoices = () => {
         (item) => (item.description || '').trim() !== '' && Number(item.quantity) > 0
       );
       if (validItems.length === 0) {
-        alert('Please add at least one item with a description and quantity');
+        toast.error('Please add at least one item with a description and quantity');
         return;
       }
 
@@ -494,7 +501,7 @@ const Invoices = () => {
         sessionStorage.setItem('temporaryInvoices', JSON.stringify(existingTempInvoices));
         
         console.log('Temporary invoice created:', tempInvoice);
-        alert(`Temporary Invoice created successfully!\nInvoice Number: ${tempInvoiceNumber}\nNote: This invoice is stored in session only.`);
+        toast.success(`Temporary Invoice created successfully!\nInvoice Number: ${tempInvoiceNumber}\nNote: This invoice is stored in session only.`);
         
         setShowAddModal(false);
         setSelectedInvoice(null);
@@ -514,7 +521,7 @@ const Invoices = () => {
           const invoiceIndex = tempInvoices.findIndex(inv => inv.id === selectedInvoice.id);
           
           if (invoiceIndex === -1) {
-            alert('Temporary invoice not found');
+            toast.error('Temporary invoice not found');
             return;
           }
           
@@ -539,7 +546,7 @@ const Invoices = () => {
           sessionStorage.setItem('temporaryInvoices', JSON.stringify(tempInvoices));
           
           console.log('Temporary invoice updated in session:', updatedTempInvoice);
-          alert('Temporary invoice updated successfully!');
+          toast.success('Temporary invoice updated successfully!');
           fetchInvoices(); // Refresh the invoice list to show the updated temporary invoice
         } else {
           // Update regular invoice in database
@@ -564,7 +571,7 @@ const Invoices = () => {
           response = await invoiceService.update(selectedInvoice.id, updateData);
           console.log('Invoice updated:', response);
           console.log('Updated invoice data:', response.data);
-          alert('Invoice updated successfully!');
+          toast.success('Invoice updated successfully!');
         }
       } else {
         // Create new invoice
@@ -600,7 +607,7 @@ const Invoices = () => {
         
         // Show success message with invoice number
         const invoiceNumber = response.data?.invoice_number || 'Unknown';
-        alert(`Invoice created successfully!\nInvoice Number: ${invoiceNumber}`);
+        toast.success(`Invoice created successfully!\nInvoice Number: ${invoiceNumber}`);
       }
       
       setShowAddModal(false);
@@ -613,10 +620,10 @@ const Invoices = () => {
       // Show detailed validation errors if available
       if (error.response?.data?.errors) {
         const errorMessages = error.response.data.errors.map(err => err.message || err).join('\n');
-        alert(`Validation failed:\n${errorMessages}`);
+        toast.error(`Validation failed:\n${errorMessages}`);
       } else {
         const action = selectedInvoice && selectedInvoice.id ? 'update' : 'create';
-        alert(`Failed to ${action} invoice: ${error.response?.data?.message || error.message}`);
+        toast.error(`Failed to ${action} invoice: ${error.response?.data?.message || error.message}`);
       }
     }
   };
@@ -678,10 +685,10 @@ const Invoices = () => {
         fullInvoice = tempInvoices.find(inv => inv.id === invoice.id);
         
         if (!fullInvoice) {
-          alert('Temporary invoice not found');
+          toast.error('Temporary invoice not found');
           return;
         }
-        
+
         console.log('Temporary invoice data for viewing:', fullInvoice);
       } else {
         // Fetch regular invoice from database
@@ -712,11 +719,11 @@ const Invoices = () => {
         }
       } else {
         console.error('No invoice data received');
-        alert('No invoice data available');
+        toast.error('No invoice data available');
       }
     } catch (error) {
       console.error('Failed to fetch invoice details for viewing:', error);
-      alert('Failed to load invoice details for viewing');
+      toast.error('Failed to load invoice details for viewing');
     }
   };
 
@@ -743,10 +750,10 @@ const Invoices = () => {
         fullInvoice = tempInvoices.find(inv => inv.id === invoice.id);
         
         if (!fullInvoice) {
-          alert('Temporary invoice not found');
+          toast.error('Temporary invoice not found');
           return;
         }
-        
+
         console.log('Temporary invoice data:', fullInvoice);
       } else {
         // Fetch regular invoice from database
@@ -846,22 +853,28 @@ const Invoices = () => {
     } catch (error) {
       console.error('Failed to fetch invoice details for editing:', error);
       console.error('Error response:', error.response?.data);
-      alert('Failed to load invoice details. Please try again.');
+      toast.error('Failed to load invoice details. Please try again.');
     }
   };
 
   const handleDeleteInvoice = async (invoice) => {
     console.log('Delete invoice:', invoice.invoice_number);
     setShowDropdown(null);
-    
-    if (window.confirm(`Are you sure you want to delete invoice ${invoice.invoice_number}? This action cannot be undone.`)) {
+
+    const confirmed = await confirm({
+      title: 'Delete Invoice',
+      message: `Are you sure you want to delete invoice ${invoice.invoice_number}? This action cannot be undone.`,
+      confirmText: 'Delete',
+      danger: true
+    });
+    if (confirmed) {
       try {
         await invoiceService.delete(invoice.id);
-        alert('Invoice deleted successfully');
+        toast.success('Invoice deleted successfully');
         fetchInvoices(); // Refresh the invoice list
       } catch (error) {
         console.error('Failed to delete invoice:', error);
-        alert(`Failed to delete invoice: ${error.response?.data?.message || error.message}`);
+        toast.error(`Failed to delete invoice: ${error.response?.data?.message || error.message}`);
       }
     }
   };
@@ -1561,152 +1574,87 @@ const Invoices = () => {
       </motion.div>
 
       {/* Add Invoice Modal */}
-      {showAddModal && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
-          onClick={() => setShowAddModal(false)}
-        >
-          <motion.div
-            initial={{ scale: 0.9, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.9, opacity: 0 }}
-            className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="p-6 bg-gradient-to-br from-slate-50 to-blue-50 dark:from-slate-800 dark:to-slate-900 border-b border-slate-200 dark:border-slate-700 rounded-t-xl">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 bg-primary-100 dark:bg-primary-900 rounded-lg flex items-center justify-center">
-                    <FileText size={24} className="text-primary-600 dark:text-primary-400" />
-                  </div>
-                  <div>
-                    <h2 className="text-2xl font-bold text-slate-900 dark:text-white">
-                      {selectedInvoice && selectedInvoice.id ? 'Edit Invoice' : 'Create New Invoice'}
-                    </h2>
-                    <p className="text-sm text-slate-600 dark:text-slate-400">
-                      Fill in the details below to {selectedInvoice && selectedInvoice.id ? 'update' : 'create'} your invoice
-                    </p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setShowAddModal(false)}
-                  className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors"
-                >
-                  <X size={20} className="text-slate-600 dark:text-slate-400" />
-                </button>
-              </div>
-            </div>
-            
-            <div className="p-6 space-y-8">
-              {/* Header Image */}
-              <img 
-                src={invoiceViewHeaderImage} 
-                alt="Create Invoice Header"
-                className="w-full h-auto object-cover rounded-lg"
-              />
-              
-              {/* Invoice Type Selection */}
-              <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-                <div className="bg-gradient-to-r from-primary-500 to-primary-600 px-4 py-3">
-                  <label className="block text-sm font-semibold text-white mb-2">
-                    Invoice Type
-                  </label>
-                </div>
-                <div className="p-6">
-                  <div className="grid grid-cols-3 gap-3">
-                    <label className="relative flex items-center p-3 border-2 border-slate-200 dark:border-slate-600 rounded-lg cursor-pointer hover:border-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-all duration-200 peer-checked:border-primary-500 peer-checked:bg-primary-50 dark:peer-checked:bg-primary-900/20">
-                      <input
-                        type="radio"
-                        name="invoice_type"
-                        value="business"
-                        checked={formData.invoice_type === 'business'}
-                        onChange={(e) => {
-                          console.log('Business invoice selected:', e.target.value);
-                          setFormData({ ...formData, invoice_type: e.target.value, customer_id: '', customer_name: undefined, customer_mobile: undefined, job_id: null, applyAdvanceBalance: false });
-                        }}
-                        className="w-4 h-4 text-primary-600 border-gray-300 focus:ring-primary-500 focus:ring-2"
-                      />
-                      <div className="ml-2 flex items-center">
-                        <div>
-                          <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">Business Invoice</span>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">For registered business customers</p>
-                        </div>
-                      </div>
-                    </label>
-                    <label className="relative flex items-center p-3 border-2 border-slate-200 dark:border-slate-600 rounded-lg cursor-pointer hover:border-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-all duration-200 peer-checked:border-primary-500 peer-checked:bg-primary-50 dark:peer-checked:bg-primary-900/20">
-                      <input
-                        type="radio"
-                        name="invoice_type"
-                        value="walk-through"
-                        checked={formData.invoice_type === 'walk-through'}
-                        onChange={(e) => {
-                          console.log('Customer invoice selected:', e.target.value);
-                          setFormData({ ...formData, invoice_type: e.target.value, customer_id: '', customer_name: '', customer_mobile: '', job_id: null, applyAdvanceBalance: false });
-                        }}
-                        className="w-4 h-4 text-primary-600 border-gray-300 focus:ring-primary-500 focus:ring-2"
-                      />
-                      <div className="ml-2 flex items-center">
-                        <div>
-                          <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">Customer Invoice</span>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">For walk-in customers</p>
-                        </div>
-                      </div>
-                    </label>
-                    <label className="relative flex items-center p-3 border-2 border-slate-200 dark:border-slate-600 rounded-lg cursor-pointer hover:border-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-all duration-200 peer-checked:border-primary-500 peer-checked:bg-primary-50 dark:peer-checked:bg-primary-900/20">
-                      <input
-                        type="radio"
-                        name="invoice_type"
-                        value="temporary"
-                        checked={formData.invoice_type === 'temporary'}
-                        onChange={(e) => {
-                          console.log('Temporary invoice selected:', e.target.value);
-                          setFormData({ ...formData, invoice_type: e.target.value, customer_id: '', customer_name: '', customer_mobile: '', job_id: null, applyAdvanceBalance: false });
-                        }}
-                        className="w-4 h-4 text-primary-600 border-gray-300 focus:ring-primary-500 focus:ring-2"
-                      />
-                      <div className="ml-2 flex items-center">
-                        <div>
-                          <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">Temporary Invoice</span>
-                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Session-based temporary invoice</p>
-                        </div>
-                      </div>
-                    </label>
-                  </div>
-                </div>
-              </div>
+      <Modal
+        isOpen={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        title={selectedInvoice && selectedInvoice.id ? 'Edit Invoice' : 'Create New Invoice'}
+        size="xl"
+      >
+        <div className="space-y-6">
+          {/* Header Image */}
+          <img
+            src={invoiceViewHeaderImage}
+            alt="Create Invoice Header"
+            className="w-full h-auto object-cover rounded-lg"
+          />
 
-              {/* Conditional Customer Fields */}
-              {console.log('Rendering conditional fields for invoice type:', formData.invoice_type)}
+          {/* Invoice Type Selection */}
+          <div>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+              Invoice Type
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <button
+                type="button"
+                onClick={() => setFormData({ ...formData, invoice_type: 'business', customer_id: '', customer_name: undefined, customer_mobile: undefined, job_id: null, applyAdvanceBalance: false })}
+                className={`text-left rounded-lg border px-4 py-3 transition-colors ${
+                  formData.invoice_type === 'business'
+                    ? 'border-primary-500 bg-primary-50 dark:border-primary-400 dark:bg-primary-900/20'
+                    : 'border-slate-300 hover:border-slate-400 dark:border-slate-600 dark:hover:border-slate-500'
+                }`}
+              >
+                <span className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Business Invoice</span>
+                <span className="block text-xs text-slate-500 dark:text-slate-400 mt-1">For registered business customers</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormData({ ...formData, invoice_type: 'walk-through', customer_id: '', customer_name: '', customer_mobile: '', job_id: null, applyAdvanceBalance: false })}
+                className={`text-left rounded-lg border px-4 py-3 transition-colors ${
+                  formData.invoice_type === 'walk-through'
+                    ? 'border-primary-500 bg-primary-50 dark:border-primary-400 dark:bg-primary-900/20'
+                    : 'border-slate-300 hover:border-slate-400 dark:border-slate-600 dark:hover:border-slate-500'
+                }`}
+              >
+                <span className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Customer Invoice</span>
+                <span className="block text-xs text-slate-500 dark:text-slate-400 mt-1">For walk-in customers</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormData({ ...formData, invoice_type: 'temporary', customer_id: '', customer_name: '', customer_mobile: '', job_id: null, applyAdvanceBalance: false })}
+                className={`text-left rounded-lg border px-4 py-3 transition-colors ${
+                  formData.invoice_type === 'temporary'
+                    ? 'border-primary-500 bg-primary-50 dark:border-primary-400 dark:bg-primary-900/20'
+                    : 'border-slate-300 hover:border-slate-400 dark:border-slate-600 dark:hover:border-slate-500'
+                }`}
+              >
+                <span className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Temporary Invoice</span>
+                <span className="block text-xs text-slate-500 dark:text-slate-400 mt-1">Session-based temporary invoice</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Conditional Customer Fields */}
               {formData.invoice_type === 'business' ? (
                 <>
-                  {console.log('Rendering business customer fields')}
-                  <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-                    <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-slate-700 dark:to-slate-800 px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <Building2 size={20} className="text-blue-600 dark:text-blue-400" />
-                        <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Business Customer Selection</label>
-                      </div>
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-700">
+                    <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-700">
+                      <Building2 size={18} className="text-slate-500 dark:text-slate-400" />
+                      <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Business Customer Selection</label>
                     </div>
-                    <div className="p-6">
+                    <div className="p-4">
                       <div>
                         <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                           Business Customer
                         </label>
-                        <select
+                        <Select
                           value={formData.customer_id}
-                          onChange={(e) => setFormData({ ...formData, customer_id: e.target.value })}
-                          className="w-full px-4 py-3 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm"
-                        >
-                          <option value="">Select Business Customer</option>
-                          {customers.filter(customer => customer.customer_type === 'business').map(customer => (
-                            <option key={customer.id} value={customer.id}>
-                              {customer.business_name || customer.name}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={(v) => setFormData({ ...formData, customer_id: v })}
+                          placeholder="Select Business Customer"
+                          options={customers.filter(customer => customer.customer_type === 'business').map(customer => ({
+                            value: customer.id,
+                            label: customer.business_name || customer.name
+                          }))}
+                        />
                       </div>
 
                       {formData.customer_id && (
@@ -1714,18 +1662,15 @@ const Invoices = () => {
                           <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                             Select Completed Job (optional)
                           </label>
-                          <select
+                          <Select
                             value={formData.job_id || ''}
-                            onChange={(e) => handleSelectCompletedJob(e.target.value)}
-                            className="w-full px-4 py-3 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm"
-                          >
-                            <option value="">Describe item manually</option>
-                            {completedJobs.map(job => (
-                              <option key={job.id} value={job.id}>
-                                {job.job_number} - {job.title || job.job_number}
-                              </option>
-                            ))}
-                          </select>
+                            onChange={(v) => handleSelectCompletedJob(v)}
+                            placeholder="Describe item manually"
+                            options={completedJobs.map(job => ({
+                              value: job.id,
+                              label: `${job.job_number} - ${job.title || job.job_number}`
+                            }))}
+                          />
                           {completedJobs.length === 0 && (
                             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">No completed, not-yet-invoiced jobs for this customer.</p>
                           )}
@@ -1756,137 +1701,89 @@ const Invoices = () => {
                   </div>
                 </>
               ) : formData.invoice_type === 'walk-through' ? (
-                <>
-                  {console.log('Rendering customer invoice fields')}
-                  <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-                    <div className="bg-gradient-to-r from-green-50 to-emerald-50 dark:from-slate-700 dark:to-slate-800 px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <Users size={20} className="text-green-600 dark:text-green-400" />
-                        <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Walk-in Customer Details</label>
-                      </div>
-                    </div>
-                    <div className="p-6">
-                      <div className="grid grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                            Customer Name
-                          </label>
-                          <input
-                            type="text"
-                            value={formData.customer_name}
-                            onChange={(e) => setFormData({ ...formData, customer_name: e.target.value })}
-                            placeholder="Enter customer name"
-                            className="w-full px-4 py-3 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                            Customer Mobile
-                          </label>
-                          <input
-                            type="tel"
-                            value={formData.customer_mobile}
-                            onChange={(e) => setFormData({ ...formData, customer_mobile: e.target.value })}
-                            placeholder="Enter mobile number"
-                            className="w-full px-4 py-3 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm"
-                          />
-                        </div>
-                      </div>
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700">
+                  <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-700">
+                    <Users size={18} className="text-slate-500 dark:text-slate-400" />
+                    <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Walk-in Customer Details</label>
+                  </div>
+                  <div className="p-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Input
+                        label="Customer Name"
+                        value={formData.customer_name}
+                        onChange={(e) => setFormData({ ...formData, customer_name: sanitizeNameInput(e.target.value) })}
+                        placeholder="Enter customer name"
+                      />
+                      <Input
+                        label="Customer Mobile"
+                        type="tel"
+                        value={formData.customer_mobile}
+                        onChange={(e) => setFormData({ ...formData, customer_mobile: sanitizePhoneInput(e.target.value) })}
+                        placeholder="Enter mobile number"
+                      />
                     </div>
                   </div>
-                </>
+                </div>
               ) : formData.invoice_type === 'temporary' ? (
-                <>
-                  {console.log('Rendering temporary invoice fields')}
-                  <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-                    <div className="bg-gradient-to-r from-orange-50 to-red-50 dark:from-slate-700 dark:to-slate-800 px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <FileText size={20} className="text-orange-600 dark:text-orange-400" />
-                        <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Temporary Customer Details</label>
-                      </div>
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700">
+                  <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-700">
+                    <FileText size={18} className="text-slate-500 dark:text-slate-400" />
+                    <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Temporary Customer Details</label>
+                  </div>
+                  <div className="p-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <Input
+                        label="Customer Name"
+                        value={formData.customer_name}
+                        onChange={(e) => setFormData({ ...formData, customer_name: sanitizeNameInput(e.target.value) })}
+                        placeholder="Enter customer name"
+                      />
+                      <Input
+                        label="Customer Mobile"
+                        type="tel"
+                        value={formData.customer_mobile}
+                        onChange={(e) => setFormData({ ...formData, customer_mobile: sanitizePhoneInput(e.target.value) })}
+                        placeholder="Enter mobile number"
+                      />
                     </div>
-                    <div className="p-6">
-                      <div className="grid grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                            Customer Name
-                          </label>
-                          <input
-                            type="text"
-                            value={formData.customer_name}
-                            onChange={(e) => setFormData({ ...formData, customer_name: e.target.value })}
-                            placeholder="Enter customer name"
-                            className="w-full px-4 py-3 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                            Customer Mobile
-                          </label>
-                          <input
-                            type="tel"
-                            value={formData.customer_mobile}
-                            onChange={(e) => setFormData({ ...formData, customer_mobile: e.target.value })}
-                            placeholder="Enter mobile number"
-                            className="w-full px-4 py-3 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm"
-                          />
-                        </div>
-                      </div>
-                      <div className="mt-4 p-3 bg-orange-50 dark:bg-orange-900/20 rounded-lg border border-orange-200 dark:border-orange-700">
-                        <p className="text-sm text-orange-800 dark:text-orange-200">
-                          <strong>Note:</strong> Temporary invoices are stored in session only and will not be saved to database. Invoice number format: Temp-Date-01
-                        </p>
-                      </div>
+                    <div className="mt-4 p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-700">
+                      <p className="text-sm text-amber-800 dark:text-amber-200">
+                        <strong>Note:</strong> Temporary invoices are stored in session only and will not be saved to database. Invoice number format: Temp-Date-01
+                      </p>
                     </div>
                   </div>
-                </>
+                </div>
               ) : (
-                <>
-                  {console.log('No invoice type selected or unknown type:', formData.invoice_type)}
-                  <div className="bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-700 p-4">
-                    <p className="text-sm text-yellow-800 dark:text-yellow-200">
-                      Please select an invoice type to continue
-                    </p>
-                  </div>
-                </>
+                <div className="bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-700 p-4">
+                  <p className="text-sm text-amber-800 dark:text-amber-200">
+                    Please select an invoice type to continue
+                  </p>
+                </div>
               )}
-                
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                    Invoice Date
-                  </label>
-                  <input
-                    type="date"
-                    value={formData.invoice_date}
-                    onChange={(e) => setFormData({ ...formData, invoice_date: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
-                  />
-                </div>
-                
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                    Due Date
-                  </label>
-                  <input
-                    type="date"
-                    value={formData.due_date}
-                    onChange={(e) => setFormData({ ...formData, due_date: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
-                  />
-                </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input
+                  label="Invoice Date"
+                  type="date"
+                  value={formData.invoice_date}
+                  onChange={(e) => setFormData({ ...formData, invoice_date: e.target.value })}
+                />
+                <Input
+                  label="Due Date"
+                  type="date"
+                  value={formData.due_date}
+                  onChange={(e) => setFormData({ ...formData, due_date: e.target.value })}
+                />
               </div>
-              
-              <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-                <div className="bg-gradient-to-r from-purple-50 to-pink-50 dark:from-slate-700 dark:to-slate-800 px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    <ShoppingCart size={20} className="text-purple-600 dark:text-purple-400" />
-                    <h3 className="text-lg font-semibold text-slate-700 dark:text-slate-300">Invoice Items</h3>
-                  </div>
+
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700">
+                <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-700">
+                  <ShoppingCart size={18} className="text-slate-500 dark:text-slate-400" />
+                  <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">Invoice Items</h3>
                 </div>
-                <div className="p-6">
+                <div className="p-4">
                   {/* Field Headers */}
-                  <div className="hidden md:grid md:grid-cols-4 gap-4 mb-4 p-3 bg-slate-50 dark:bg-slate-700 rounded-lg">
+                  <div className="hidden md:grid md:grid-cols-[2fr_1fr_1fr_1fr] gap-4 mb-4 p-3 bg-slate-50 dark:bg-slate-700 rounded-lg">
                     <div className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Item Description</div>
                     <div className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Quantity</div>
                     <div className="text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider min-w-0">Unit Price (PKR)</div>
@@ -1894,7 +1791,7 @@ const Invoices = () => {
                   </div>
 
                 {formData.items.map((item, index) => (
-                  <div key={index} className="relative grid grid-cols-1 md:grid-cols-4 gap-4 mb-4 p-4 pr-10 bg-white dark:bg-slate-700 rounded-lg border border-slate-200 dark:border-slate-600">
+                  <div key={index} className="relative grid grid-cols-1 md:grid-cols-[2fr_1fr_1fr_1fr] gap-4 mb-4 p-4 pr-10 bg-white dark:bg-slate-700 rounded-lg border border-slate-200 dark:border-slate-600">
                     {formData.items.length > 1 && (
                       <button
                         type="button"
@@ -1917,7 +1814,7 @@ const Invoices = () => {
                           setFormData({ ...formData, items: newItems });
                         }}
                         placeholder="e.g., Printing Services, Design Work"
-                        rows={2}
+                        rows={3}
                         className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 resize-y"
                       />
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Describe product or service</p>
@@ -1928,12 +1825,12 @@ const Invoices = () => {
                         value={item.quantity}
                         onChange={(e) => {
                           const newItems = [...formData.items];
-                          newItems[index].quantity = parseFloat(e.target.value) || 0;
+                          newItems[index].quantity = parseInt(e.target.value, 10) || 0;
                           setFormData({ ...formData, items: newItems });
                         }}
                         placeholder="1"
                         min="0"
-                        step="0.01"
+                        step="1"
                         className="w-full min-w-0 px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
                       />
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Number of units</p>
@@ -1963,34 +1860,32 @@ const Invoices = () => {
                   </div>
                 ))}
 
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
                     onClick={() => setFormData({
                       ...formData,
                       items: [...formData.items, { description: '', quantity: 1, unit_price: 0 }]
                     })}
-                    className="mt-6 w-full py-3 bg-gradient-to-r from-primary-500 to-primary-600 hover:from-primary-600 hover:to-primary-700 text-white font-medium rounded-lg flex items-center justify-center gap-2 transition-all duration-200 shadow-lg"
+                    className="mt-2 w-full border border-dashed border-slate-300 dark:border-slate-600"
                   >
                     <Plus size={18} />
                     Add Another Item
-                  </button>
+                  </Button>
+                </div>
               </div>
 
               {/* Invoice Summary */}
-              <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-                <div className="bg-gradient-to-r from-amber-50 to-orange-50 dark:from-slate-700 dark:to-slate-800 px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    <Calculator size={20} className="text-amber-600 dark:text-amber-400" />
-                    <h3 className="text-lg font-semibold text-slate-700 dark:text-slate-300">Invoice Summary</h3>
-                  </div>
+              <div className="rounded-xl border border-slate-200 dark:border-slate-700">
+                <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-700">
+                  <Calculator size={18} className="text-slate-500 dark:text-slate-400" />
+                  <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">Invoice Summary</h3>
                 </div>
-                <div className="p-6 space-y-6">
-                  <div className="grid grid-cols-2 gap-6">
+                <div className="p-4 space-y-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                     <div>
-                      <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                        Discount (%)
-                      </label>
-                      <input
+                      <Input
+                        label="Discount (%)"
                         type="number"
                         value={formData.discount_percent}
                         onChange={(e) => {
@@ -2001,16 +1896,13 @@ const Invoices = () => {
                         min="0"
                         max="100"
                         step="0.01"
-                        className="w-full px-4 py-3 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm"
                       />
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Optional, 0-100%. Amount: {formatPKR(calculateDiscountAmount())}</p>
                     </div>
 
                     <div>
-                      <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                        Tax (%)
-                      </label>
-                      <input
+                      <Input
+                        label="Tax (%)"
                         type="number"
                         value={formData.tax_percent}
                         onChange={(e) => {
@@ -2021,7 +1913,6 @@ const Invoices = () => {
                         min="0"
                         max="100"
                         step="0.01"
-                        className="w-full px-4 py-3 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm"
                       />
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Optional, 0-100%. Amount: {formatPKR(calculateTaxAmount())}</p>
                     </div>
@@ -2049,7 +1940,7 @@ const Invoices = () => {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                     <div>
                       <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                         Status
@@ -2073,33 +1964,32 @@ const Invoices = () => {
                         onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                         placeholder="Optional notes for this invoice"
                         rows={3}
-                        className="w-full px-4 py-3 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500 shadow-sm"
+                        className="input-field resize-y"
                       />
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
-            
-            <div className="p-6 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-3">
-              <Button
-                variant="secondary"
-                onClick={() => setShowAddModal(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                onClick={handleAddInvoice}
-                disabled={(formData.invoice_type === 'business' && !formData.customer_id) || ((formData.invoice_type === 'walk-through' || formData.invoice_type === 'temporary') && (!formData.customer_name || !formData.customer_mobile)) || !formData.items.some(item => (item.description || '').trim() !== '' && Number(item.quantity) > 0)}
-              >
-                {selectedInvoice && selectedInvoice.id ? 'Update Invoice' : 'Create Invoice'}
-              </Button>
-            </div>
+
+          <div className="flex gap-3 border-t border-slate-200 dark:border-slate-700 pt-4">
+            <Button
+              variant="secondary"
+              onClick={() => setShowAddModal(false)}
+              className="flex-1"
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              onClick={handleAddInvoice}
+              className="flex-1"
+              disabled={(formData.invoice_type === 'business' && !formData.customer_id) || ((formData.invoice_type === 'walk-through' || formData.invoice_type === 'temporary') && (!formData.customer_name || !formData.customer_mobile)) || !formData.items.some(item => (item.description || '').trim() !== '' && Number(item.quantity) > 0)}
+            >
+              {selectedInvoice && selectedInvoice.id ? 'Update Invoice' : 'Create Invoice'}
+            </Button>
           </div>
-          </motion.div>
-        </motion.div>
-      )}
+        </div>
+      </Modal>
 
       {showPrintPreviewModal && (
         <motion.div

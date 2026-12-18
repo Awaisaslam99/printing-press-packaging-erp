@@ -67,8 +67,8 @@ const TABS = [
       { key: 'status', label: 'Status' }
     ],
     fields: [
-      { name: 'name', label: 'Name', type: 'text', required: true },
-      { name: 'phone', label: 'Phone', type: 'text' },
+      { name: 'name', label: 'Name', type: 'text', required: true, restrict: 'name' },
+      { name: 'phone', label: 'Phone', type: 'text', restrict: 'phone' },
       { name: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS, default: 'active' },
       { name: 'notes', label: 'Notes', type: 'textarea' }
     ]
@@ -86,7 +86,7 @@ const TABS = [
       { key: 'is_active', label: 'Active', render: (i) => (i.is_active ? 'Yes' : 'No') }
     ],
     fields: [
-      { name: 'name', label: 'Name', type: 'text', required: true },
+      { name: 'name', label: 'Name', type: 'text', required: true, restrict: 'name' },
       { name: 'sort_order', label: 'Sort Order', type: 'number', integer: true, default: 0 },
       { name: 'cost_rate', label: 'Cost Rate (PKR per unit processed)', type: 'number', default: 0 },
       { name: 'requires_die', label: 'Requires a die', type: 'checkbox' },
@@ -132,7 +132,7 @@ const TABS = [
           { value: 'both', label: 'Both' }
         ]
       },
-      { name: 'phone', label: 'Phone', type: 'text' },
+      { name: 'phone', label: 'Phone', type: 'text', restrict: 'phone' },
       { name: 'address', label: 'Address', type: 'textarea' },
       { name: 'opening_balance', label: 'Opening Balance', type: 'number', default: 0 },
       { name: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS, default: 'active' },

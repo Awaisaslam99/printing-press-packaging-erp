@@ -4,6 +4,7 @@ import { Plus, Search, MoreVertical, CheckCircle, Clock, X, Edit2, Trash2, Eye, 
 import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
 import Modal from "../components/ui/Modal";
+import Select from "../components/ui/Select";
 import expenseService from "../services/expenseService";
 import { machineService } from "../services/productionService";
 
@@ -1185,16 +1186,12 @@ const Expenses = () => {
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Machine (optional)
                 </label>
-                <select
+                <Select
                   value={formData.machineId}
-                  onChange={(e) => setFormData({ ...formData, machineId: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 px-3 text-sm text-slate-900 shadow-sm transition focus:border-transparent focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                >
-                  <option value="">None</option>
-                  {machines.map((m) => (
-                    <option key={m.id} value={m.id}>{m.name}</option>
-                  ))}
-                </select>
+                  onChange={(v) => setFormData({ ...formData, machineId: v })}
+                  placeholder="None"
+                  options={machines.map((m) => ({ value: m.id, label: m.name }))}
+                />
                 {machines.length === 0 && (
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">No machines available</p>
                 )}
@@ -1425,16 +1422,12 @@ const Expenses = () => {
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Machine (optional)
                 </label>
-                <select
+                <Select
                   value={formData.machineId}
-                  onChange={(e) => setFormData({ ...formData, machineId: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 px-3 text-sm text-slate-900 shadow-sm transition focus:border-transparent focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                >
-                  <option value="">None</option>
-                  {machines.map((m) => (
-                    <option key={m.id} value={m.id}>{m.name}</option>
-                  ))}
-                </select>
+                  onChange={(v) => setFormData({ ...formData, machineId: v })}
+                  placeholder="None"
+                  options={machines.map((m) => ({ value: m.id, label: m.name }))}
+                />
                 {machines.length === 0 && (
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">No machines available</p>
                 )}

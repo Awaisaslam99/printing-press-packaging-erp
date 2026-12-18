@@ -2,19 +2,20 @@ import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { CheckCircle, X, AlertCircle, TrendingUp, FileText, ChevronDown, ChevronUp } from 'lucide-react';
 import Button from './ui/Button';
+import Select from './ui/Select';
 import { paymentService } from '../services/paymentService';
 import { customerService } from '../services/customerService';
 import { invoiceService } from '../services/invoiceService';
+import { useToast } from './ui/ToastProvider';
 
-const PaymentModal = ({ 
-  isOpen, 
-  onClose, 
-  customerId: initialCustomerId, 
+const PaymentModal = ({
+  isOpen,
+  onClose,
+  customerId: initialCustomerId,
   onPaymentSuccess
 }) => {
+  const toast = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [message, setMessage] = useState('');
-  const [messageType, setMessageType] = useState('info');
   const [customers, setCustomers] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [loadingInvoices, setLoadingInvoices] = useState(false);
@@ -147,29 +148,23 @@ const PaymentModal = ({
   const handleSubmitPayment = async () => {
     try {
       if (!formData.customer_id) {
-        setMessageType('error');
-        setMessage('Please select a customer');
+        toast.error('Please select a customer');
         return;
       }
       if (!formData.amount || Number(formData.amount) <= 0) {
-        setMessageType('error');
-        setMessage('Please enter a valid amount');
+        toast.error('Please enter a valid amount');
         return;
       }
       if (!formData.payment_date) {
-        setMessageType('error');
-        setMessage('Please select a payment date');
+        toast.error('Please select a payment date');
         return;
       }
       if (!formData.payment_method) {
-        setMessageType('error');
-        setMessage('Please select a payment method');
+        toast.error('Please select a payment method');
         return;
       }
 
       setIsSubmitting(true);
-      setMessageType('info');
-      setMessage('Recording payment...');
 
       // BRD §4: this is one ledger entry. invoice_id is only sent when the
       // user explicitly picked one above - omitted, the whole amount is an
@@ -187,19 +182,16 @@ const PaymentModal = ({
       await paymentService.create(payload);
 
       const customerName = selectedCustomer?.business_name || selectedCustomer?.name || 'Customer';
-      setMessageType('success');
-      setMessage(
+      toast.success(
         selectedInvoice
           ? `Payment of PKR ${Number(formData.amount).toLocaleString()} recorded for ${customerName} and applied to ${selectedInvoice.invoice_number}.${overpayment > 0 ? ` PKR ${overpayment.toLocaleString()} saved as advance balance.` : ''}`
           : `Payment of PKR ${Number(formData.amount).toLocaleString()} recorded for ${customerName} as an unallocated advance balance.`
       );
-      
-      setTimeout(() => {
-        onClose();
-        if (onPaymentSuccess) {
-          onPaymentSuccess();
-        }
-      }, 2000);
+
+      onClose();
+      if (onPaymentSuccess) {
+        onPaymentSuccess();
+      }
     } catch (error) {
       console.error('Payment creation error:', error);
       let errorMessage = 'Failed to record payment';
@@ -208,8 +200,7 @@ const PaymentModal = ({
       } else if (error.message) {
         errorMessage = error.message;
       }
-      setMessageType('error');
-      setMessage(errorMessage);
+      toast.error(errorMessage);
     } finally {
       setIsSubmitting(false);
     }
@@ -226,8 +217,6 @@ const PaymentModal = ({
         reference_number: '',
         notes: ''
       });
-      setMessage('');
-      setMessageType('info');
       setInvoices([]);
       setShowInvoiceBreakdown(false);
     }
@@ -272,28 +261,22 @@ const PaymentModal = ({
           {!initialCustomerId && (
             <div>
               <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Select Customer</label>
-              <select
+              <Select
                 value={formData.customer_id}
-                onChange={(e) => handleCustomerChange(e.target.value)}
-                className="w-full px-4 py-3 border-2 border-slate-300 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-transparent dark:bg-slate-800 dark:text-white transition-all duration-200 appearance-none cursor-pointer"
+                onChange={(v) => handleCustomerChange(v)}
+                placeholder="Choose a customer..."
                 disabled={isSubmitting}
-              >
-                <option value="">Choose a customer...</option>
-                {customers.map((c) => {
+                options={customers.map((c) => {
                   const advance = Number(c.advance_balance || 0);
                   const net = Number(c.net_due ?? Math.max(Number(c.total_due || 0) - advance, 0));
                   const label = net > 0
-                    ? `Due: PKR ${net.toLocaleString()}` 
-                    : advance > 0 
-                      ? `Advance: PKR ${advance.toLocaleString()}` 
+                    ? `Due: PKR ${net.toLocaleString()}`
+                    : advance > 0
+                      ? `Advance: PKR ${advance.toLocaleString()}`
                       : 'Settled';
-                  return (
-                    <option key={c.id} value={c.id}>
-                      {c.business_name || c.name} — {label}
-                    </option>
-                  );
+                  return { value: c.id, label: `${c.business_name || c.name} — ${label}` };
                 })}
-              </select>
+              />
             </div>
           )}
 
@@ -437,20 +420,6 @@ const PaymentModal = ({
             </div>
           )}
 
-          {/* Message */}
-          {message && (
-            <div className={`flex items-start gap-2.5 p-3 rounded-lg border text-sm ${
-              messageType === 'success'
-                ? 'bg-green-50 border-green-200 text-green-800 dark:bg-green-900/20 dark:border-green-700 dark:text-green-300'
-                : messageType === 'error'
-                  ? 'bg-red-50 border-red-200 text-red-800 dark:bg-red-900/20 dark:border-red-700 dark:text-red-300'
-                  : 'bg-blue-50 border-blue-200 text-blue-800 dark:bg-blue-900/20 dark:border-blue-700 dark:text-blue-300'
-            }`}>
-              {messageType === 'success' ? <CheckCircle size={16} className="flex-shrink-0 mt-0.5" /> : <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />}
-              <span>{message}</span>
-            </div>
-          )}
-
           {/* Form Fields */}
           <div className="space-y-4">
             {/* Amount */}
@@ -497,19 +466,19 @@ const PaymentModal = ({
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Payment Method</label>
-                <select
+                <Select
                   value={formData.payment_method}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, payment_method: e.target.value }))}
-                  className="w-full px-4 py-3 border-2 border-slate-300 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-transparent dark:bg-slate-800 dark:text-white transition-all duration-200 appearance-none cursor-pointer"
+                  onChange={(v) => setFormData((prev) => ({ ...prev, payment_method: v }))}
                   disabled={isSubmitting}
-                >
-                  <option value="cash">💵 Cash</option>
-                  <option value="check">📋 Check</option>
-                  <option value="bank_transfer">🏦 Bank Transfer</option>
-                  <option value="credit_card">💳 Credit Card</option>
-                  <option value="online">🌐 Online</option>
-                  <option value="other">📝 Other</option>
-                </select>
+                  options={[
+                    { value: 'cash', label: '💵 Cash' },
+                    { value: 'check', label: '📋 Check' },
+                    { value: 'bank_transfer', label: '🏦 Bank Transfer' },
+                    { value: 'credit_card', label: '💳 Credit Card' },
+                    { value: 'online', label: '🌐 Online' },
+                    { value: 'other', label: '📝 Other' }
+                  ]}
+                />
               </div>
               <div>
                 <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Reference No.</label>

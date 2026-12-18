@@ -9,8 +9,12 @@ import PaymentModal from '../components/PaymentModal';
 import { paymentService } from '../services/paymentService';
 import { invoiceService } from '../services/invoiceService';
 import { customerService } from '../services/customerService';
+import { useToast } from '../components/ui/ToastProvider';
+import { useConfirm } from '../components/ui/ConfirmProvider';
 
 const Payments = () => {
+  const toast = useToast();
+  const confirm = useConfirm();
   const [searchTerm, setSearchTerm] = useState('');
   const [dateRange, setDateRange] = useState({
     startDate: '',
@@ -18,8 +22,6 @@ const Payments = () => {
   });
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [message, setMessage] = useState('');
-  const [messageType, setMessageType] = useState('info');
   const [payments, setPayments] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [customers, setCustomers] = useState([]);
@@ -64,8 +66,7 @@ const Payments = () => {
   const fetchPayments = async () => {
     try {
       setLoading(true);
-      setMessage('');
-      
+
       // Build query parameters
       const params = new URLSearchParams();
       if (dateRange.startDate) {
@@ -91,8 +92,7 @@ const Payments = () => {
 
       setPayments(sortedPayments);
     } catch (error) {
-      setMessageType('error');
-      setMessage(error?.response?.data?.message || error.message || 'Failed to load payments');
+      toast.error(error?.response?.data?.message || error.message || 'Failed to load payments');
     } finally {
       setLoading(false);
     }
@@ -119,7 +119,6 @@ const Payments = () => {
   const fetchAll = async () => {
     try {
       setLoading(true);
-      setMessage('');
 
       const [paymentsRes, invoicesRes, customersRes, statsRes] = await Promise.all([
         paymentService.getAll({ limit: 200, offset: 0 }),
@@ -144,8 +143,7 @@ const Payments = () => {
       setCustomers(customersRes.data || []);
       setStatistics(statsRes.data);
     } catch (error) {
-      setMessageType('error');
-      setMessage(error?.response?.data?.message || error.message || 'Failed to load payments');
+      toast.error(error?.response?.data?.message || error.message || 'Failed to load payments');
     } finally {
       setLoading(false);
     }
@@ -265,33 +263,33 @@ const Payments = () => {
 
   const handleReconcile = async (payment) => {
     try {
-      setMessage('');
       setIsSubmitting(true);
       await paymentService.reconcile(payment.id);
-      setMessageType('success');
-      setMessage('Payment reconciled');
+      toast.success('Payment reconciled');
       await fetchAll();
     } catch (error) {
-      setMessageType('error');
-      setMessage(error?.response?.data?.message || error.message || 'Failed to reconcile payment');
+      toast.error(error?.response?.data?.message || error.message || 'Failed to reconcile payment');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleDelete = async (payment) => {
-    if (!confirm('Delete this payment?')) return;
+    const confirmed = await confirm({
+      title: 'Delete Payment',
+      message: 'Are you sure you want to delete this payment? This action cannot be undone.',
+      confirmText: 'Delete',
+      danger: true
+    });
+    if (!confirmed) return;
 
     try {
-      setMessage('');
       setIsSubmitting(true);
       await paymentService.delete(payment.id);
-      setMessageType('success');
-      setMessage('Payment deleted');
+      toast.success('Payment deleted');
       await fetchAll();
     } catch (error) {
-      setMessageType('error');
-      setMessage(error?.response?.data?.message || error.message || 'Failed to delete payment');
+      toast.error(error?.response?.data?.message || error.message || 'Failed to delete payment');
     } finally {
       setIsSubmitting(false);
     }
@@ -321,20 +319,6 @@ const Payments = () => {
           Record Payment
         </Button>
       </motion.div>
-
-      {message && (
-        <div
-          className={`p-4 rounded-lg border ${
-            messageType === 'success'
-              ? 'bg-green-50 border-green-200 text-green-800'
-              : messageType === 'error'
-                ? 'bg-red-50 border-red-200 text-red-800'
-                : 'bg-blue-50 border-blue-200 text-blue-800'
-          }`}
-        >
-          {message}
-        </div>
-      )}
 
       {/* Summary Cards */}
       <motion.div

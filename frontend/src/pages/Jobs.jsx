@@ -5,6 +5,7 @@ import { Plus, Search, Factory, Clock, CheckCircle, PauseCircle, XCircle, Loader
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import Modal from '../components/ui/Modal';
+import Select from '../components/ui/Select';
 import { jobService } from '../services/jobService';
 import { customerService } from '../services/customerService';
 import { operationService } from '../services/productionService';
@@ -284,15 +285,11 @@ const Jobs = () => {
             className="pl-10"
           />
         </div>
-        <select
+        <Select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-        >
-          {STATUS_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>{opt.label}</option>
-          ))}
-        </select>
+          onChange={(v) => setStatusFilter(v)}
+          options={STATUS_OPTIONS}
+        />
       </motion.div>
 
       {error && (

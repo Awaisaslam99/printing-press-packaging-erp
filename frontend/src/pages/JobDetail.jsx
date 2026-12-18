@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
+import Select from '../components/ui/Select';
 import Modal from '../components/ui/Modal';
 import { jobService } from '../services/jobService';
 import { operationService, operatorService, machineService, dieService, materialService, partnerService } from '../services/productionService';
@@ -950,61 +951,45 @@ const JobDetail = () => {
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Operation <span className="text-red-500">*</span>
             </label>
-            <select
+            <Select
               value={opForm.operation_id}
-              onChange={(e) => setOpForm({ ...opForm, operation_id: e.target.value })}
+              onChange={(v) => setOpForm({ ...opForm, operation_id: v })}
               disabled={!!editingOp}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white disabled:opacity-60"
-            >
-              <option value="">Select operation</option>
-              {operations.map((op) => (
-                <option key={op.id} value={op.id}>{op.name}</option>
-              ))}
-            </select>
+              placeholder="Select operation"
+              options={operations.map((op) => ({ value: op.id, label: op.name }))}
+            />
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Operator</label>
-              <select
+              <Select
                 value={opForm.operator_id}
-                onChange={(e) => setOpForm({ ...opForm, operator_id: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-              >
-                <option value="">Unassigned</option>
-                {operators.map((o) => (
-                  <option key={o.id} value={o.id}>{o.name}</option>
-                ))}
-              </select>
+                onChange={(v) => setOpForm({ ...opForm, operator_id: v })}
+                placeholder="Unassigned"
+                options={operators.map((o) => ({ value: o.id, label: o.name }))}
+              />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Machine</label>
-              <select
+              <Select
                 value={opForm.machine_id}
-                onChange={(e) => setOpForm({ ...opForm, machine_id: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-              >
-                <option value="">Unassigned</option>
-                {machines.map((m) => (
-                  <option key={m.id} value={m.id}>{m.name}</option>
-                ))}
-              </select>
+                onChange={(v) => setOpForm({ ...opForm, machine_id: v })}
+                placeholder="Unassigned"
+                options={machines.map((m) => ({ value: m.id, label: m.name }))}
+              />
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Die</label>
-              <select
+              <Select
                 value={opForm.die_id}
-                onChange={(e) => setOpForm({ ...opForm, die_id: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-              >
-                <option value="">None</option>
-                {dies.map((d) => (
-                  <option key={d.id} value={d.id}>{d.die_number}</option>
-                ))}
-              </select>
+                onChange={(v) => setOpForm({ ...opForm, die_id: v })}
+                placeholder="None"
+                options={dies.map((d) => ({ value: d.id, label: d.die_number }))}
+              />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Date</label>
@@ -1051,15 +1036,11 @@ const JobDetail = () => {
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Status</label>
-            <select
+            <Select
               value={opForm.status}
-              onChange={(e) => setOpForm({ ...opForm, status: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-            >
-              {OP_STATUS_OPTIONS.map((s) => (
-                <option key={s} value={s}>{s.replace('_', ' ')}</option>
-              ))}
-            </select>
+              onChange={(v) => setOpForm({ ...opForm, status: v })}
+              options={OP_STATUS_OPTIONS.map((s) => ({ value: s, label: s.replace('_', ' ') }))}
+            />
           </div>
 
           <div>
@@ -1195,45 +1176,39 @@ const JobDetail = () => {
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Material <span className="text-red-500">*</span>
             </label>
-            <select
+            <Select
               value={consumptionForm.material_id}
-              onChange={(e) => setConsumptionForm({ ...consumptionForm, material_id: e.target.value, purchase_id: '' })}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-            >
-              <option value="">Select material</option>
-              {materials.map((m) => (
-                <option key={m.id} value={m.id}>{m.name} ({m.material_code}) — {m.current_stock} {m.unit} in stock</option>
-              ))}
-            </select>
+              onChange={(v) => setConsumptionForm({ ...consumptionForm, material_id: v, purchase_id: '' })}
+              placeholder="Select material"
+              options={materials.map((m) => ({
+                value: m.id,
+                label: `${m.name} (${m.material_code}) — ${m.current_stock} ${m.unit} in stock`
+              }))}
+            />
           </div>
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Purchase Batch (optional)</label>
-            <select
+            <Select
               value={consumptionForm.purchase_id}
-              onChange={(e) => setConsumptionForm({ ...consumptionForm, purchase_id: e.target.value })}
+              onChange={(v) => setConsumptionForm({ ...consumptionForm, purchase_id: v })}
               disabled={!consumptionForm.material_id}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white disabled:opacity-60"
-            >
-              <option value="">General stock (no specific batch)</option>
-              {purchaseBatches.map((p) => (
-                <option key={p.id} value={p.id}>{p.purchase_number} — {p.remaining_quantity} remaining</option>
-              ))}
-            </select>
+              placeholder="General stock (no specific batch)"
+              options={purchaseBatches.map((p) => ({
+                value: p.id,
+                label: `${p.purchase_number} — ${p.remaining_quantity} remaining`
+              }))}
+            />
           </div>
 
           <div>
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Operation (optional)</label>
-            <select
+            <Select
               value={consumptionForm.operation_id}
-              onChange={(e) => setConsumptionForm({ ...consumptionForm, operation_id: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-            >
-              <option value="">Not linked to a specific operation</option>
-              {(job?.required_operations || []).map((op) => (
-                <option key={op.id} value={op.id}>{op.name}</option>
-              ))}
-            </select>
+              onChange={(v) => setConsumptionForm({ ...consumptionForm, operation_id: v })}
+              placeholder="Not linked to a specific operation"
+              options={(job?.required_operations || []).map((op) => ({ value: op.id, label: op.name }))}
+            />
             {(!job?.required_operations || job.required_operations.length === 0) && (
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 No operations are assigned to this job yet - logging material use doesn't require one.
@@ -1324,42 +1299,34 @@ const JobDetail = () => {
             <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
               Partner <span className="text-red-500">*</span>
             </label>
-            <select
+            <Select
               value={outsourcedForm.partner_id}
-              onChange={(e) => setOutsourcedForm({ ...outsourcedForm, partner_id: e.target.value })}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-            >
-              <option value="">Select partner</option>
-              {partners.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
+              onChange={(v) => setOutsourcedForm({ ...outsourcedForm, partner_id: v })}
+              placeholder="Select partner"
+              options={partners.map((p) => ({ value: p.id, label: p.name }))}
+            />
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Material Ownership</label>
-              <select
+              <Select
                 value={outsourcedForm.material_ownership}
-                onChange={(e) => setOutsourcedForm({ ...outsourcedForm, material_ownership: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-              >
-                <option value="our_stock">Our Stock</option>
-                <option value="partner_stock">Partner's Stock</option>
-              </select>
+                onChange={(v) => setOutsourcedForm({ ...outsourcedForm, material_ownership: v })}
+                options={[
+                  { value: 'our_stock', label: 'Our Stock' },
+                  { value: 'partner_stock', label: "Partner's Stock" }
+                ]}
+              />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Material (optional)</label>
-              <select
+              <Select
                 value={outsourcedForm.material_id}
-                onChange={(e) => setOutsourcedForm({ ...outsourcedForm, material_id: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-              >
-                <option value="">None</option>
-                {materials.map((m) => (
-                  <option key={m.id} value={m.id}>{m.name}</option>
-                ))}
-              </select>
+                onChange={(v) => setOutsourcedForm({ ...outsourcedForm, material_id: v })}
+                placeholder="None"
+                options={materials.map((m) => ({ value: m.id, label: m.name }))}
+              />
             </div>
           </div>
 
@@ -1435,15 +1402,15 @@ const JobDetail = () => {
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Status</label>
-              <select
+              <Select
                 value={outsourcedForm.status}
-                onChange={(e) => setOutsourcedForm({ ...outsourcedForm, status: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-              >
-                <option value="sent">Sent</option>
-                <option value="received">Received</option>
-                <option value="completed">Completed</option>
-              </select>
+                onChange={(v) => setOutsourcedForm({ ...outsourcedForm, status: v })}
+                options={[
+                  { value: 'sent', label: 'Sent' },
+                  { value: 'received', label: 'Received' },
+                  { value: 'completed', label: 'Completed' }
+                ]}
+              />
             </div>
           </div>
 
@@ -1565,18 +1532,18 @@ const JobDetail = () => {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Payment Method</label>
-              <select
+              <Select
                 value={paymentForm.payment_method}
-                onChange={(e) => setPaymentForm({ ...paymentForm, payment_method: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-              >
-                <option value="cash">Cash</option>
-                <option value="check">Check</option>
-                <option value="bank_transfer">Bank Transfer</option>
-                <option value="credit_card">Credit Card</option>
-                <option value="online">Online</option>
-                <option value="other">Other</option>
-              </select>
+                onChange={(v) => setPaymentForm({ ...paymentForm, payment_method: v })}
+                options={[
+                  { value: 'cash', label: 'Cash' },
+                  { value: 'check', label: 'Check' },
+                  { value: 'bank_transfer', label: 'Bank Transfer' },
+                  { value: 'credit_card', label: 'Credit Card' },
+                  { value: 'online', label: 'Online' },
+                  { value: 'other', label: 'Other' }
+                ]}
+              />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Reference Number</label>

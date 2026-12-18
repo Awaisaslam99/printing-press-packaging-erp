@@ -53,7 +53,7 @@ export class JobService {
     });
 
     if (data.operation_ids !== undefined) {
-      this.jobRepository.setRequiredOperations(job.id, data.operation_ids);
+      await this.jobRepository.setRequiredOperations(job.id, data.operation_ids);
     }
 
     logger.info(`Job created: ${job.job_number} for customer ${data.customer_id}`);
@@ -81,7 +81,7 @@ export class JobService {
   async buildJobDetail(job) {
     const customer = await this.customerRepository.findById(job.customer_id);
     const operationRows = await this.jobOperationRepository.findByJob(job.id);
-    const requiredOperationIds = this.jobRepository.getRequiredOperationIds(job.id);
+    const requiredOperationIds = await this.jobRepository.getRequiredOperationIds(job.id);
     const requiredOperationsUnsorted = requiredOperationIds.length
       ? await Promise.all(requiredOperationIds.map((id) => this.operationRepository.findById(id)))
       : [];
@@ -183,7 +183,7 @@ export class JobService {
     // job_operations entry marked done - otherwise accidental/early
     // completion would hide genuinely pending production work.
     if (data.status === 'done' && job.status !== 'done') {
-      const requiredOperationIds = this.jobRepository.getRequiredOperationIds(jobId);
+      const requiredOperationIds = await this.jobRepository.getRequiredOperationIds(jobId);
       if (requiredOperationIds.length === 0) {
         throw new ValidationError('Assign the operations required for this job before marking it complete.');
       }
@@ -210,7 +210,7 @@ export class JobService {
     const updated = await this.jobRepository.update(jobId, updateData);
 
     if (data.operation_ids !== undefined) {
-      this.jobRepository.setRequiredOperations(jobId, data.operation_ids);
+      await this.jobRepository.setRequiredOperations(jobId, data.operation_ids);
     }
 
     logger.info(`Job updated: ${jobId}`);

@@ -60,7 +60,7 @@ export class MaterialConsumptionService {
     if (data.operation_id) {
       const operation = await this.operationRepository.findById(data.operation_id);
       if (!operation) throw new NotFoundError('Operation');
-      const requiredOperationIds = this.jobRepository.getRequiredOperationIds(data.job_id);
+      const requiredOperationIds = await this.jobRepository.getRequiredOperationIds(data.job_id);
       if (!requiredOperationIds.includes(Number(data.operation_id))) {
         throw new ValidationError('That operation is not assigned to this job');
       }

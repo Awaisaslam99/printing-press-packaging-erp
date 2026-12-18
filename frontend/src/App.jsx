@@ -13,6 +13,8 @@ import Payments from './pages/Payments';
 import Expenses from './pages/Expenses';
 import Reports from './pages/Reports';
 import Settings from './pages/Settings';
+import { ToastProvider } from './components/ui/ToastProvider';
+import { ConfirmProvider } from './components/ui/ConfirmProvider';
 
 function App() {
   const { isAuthenticated, initializeAuth } = useAuthStore();
@@ -35,6 +37,8 @@ function App() {
   }
 
   return (
+    <ToastProvider>
+    <ConfirmProvider>
     <Router>
       <Routes>
         <Route path="/login" element={!isAuthenticated ? <Login /> : <Navigate to="/" />} />
@@ -60,6 +64,8 @@ function App() {
         )}
       </Routes>
     </Router>
+    </ConfirmProvider>
+    </ToastProvider>
   );
 }
 

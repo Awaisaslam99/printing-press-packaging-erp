@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, MoreVertical, Mail, Phone, X, Building, User, Smartphone, CreditCard, MapPin, Briefcase, Users, CheckCircle, FileText, ExternalLink, Receipt, RefreshCw, AlertCircle } from 'lucide-react';
+import { Plus, Search, MoreVertical, Mail, Phone, X, Building, User, Smartphone, CreditCard, MapPin, Briefcase, Users, FileText, ExternalLink, Receipt, RefreshCw, AlertCircle } from 'lucide-react';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import Modal from '../components/ui/Modal';
@@ -9,13 +9,17 @@ import { Dropdown, DropdownItem } from '../components/ui/Dropdown';
 import { customerService } from '../services/customerService';
 import { invoiceService } from '../services/invoiceService';
 import { paymentService } from '../services/paymentService';
-import addDetailsHeaderImage from '../images/add_details_header.jpg';
 import boxHeaderImage from '../images/box_header.jpg';
 import Customerstatment from '../components/Customerstatment';
 import { ledgerEntryAPI } from '../api/services';
+import { sanitizeNameInput, sanitizePhoneInput, sanitizeIdNumberInput } from '../utils/inputSanitize';
+import { useToast } from '../components/ui/ToastProvider';
+import { useConfirm } from '../components/ui/ConfirmProvider';
 
 const Customers = () => {
   const navigate = useNavigate();
+  const toast = useToast();
+  const confirm = useConfirm();
   const [searchTerm, setSearchTerm] = useState('');
   const [customers, setCustomers] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
@@ -91,12 +95,12 @@ const Customers = () => {
     try {
       // Validate required fields
       if (!formData.name?.trim()) {
-        alert('Customer name is required');
+        toast.error('Customer name is required');
         return;
       }
-      
+
       if (!formData.mobile?.trim()) {
-        alert('Customer mobile number is required');
+        toast.error('Customer mobile number is required');
         return;
       }
 
@@ -125,13 +129,20 @@ const Customers = () => {
         status: 'active'
       });
       fetchCustomers();
+      toast.success('Customer created');
 
-      if (newCustomer?.id && window.confirm('Customer created. Create a job for this customer now?')) {
+      if (newCustomer?.id && await confirm({
+        title: 'Create a job?',
+        message: 'Customer created. Create a job for this customer now?',
+        confirmText: 'Create Job',
+        cancelText: 'Not now'
+      })) {
         openCreateJobForCustomer(newCustomer);
       }
     } catch (error) {
       console.error('Failed to add customer:', error);
       console.error('Error details:', error.response?.data);
+      toast.error(error.response?.data?.message || 'Failed to create customer');
     }
   };
 
@@ -431,9 +442,10 @@ const Customers = () => {
       setShowDeleteModal(false);
       setSelectedCustomer(null);
       fetchCustomers();
+      toast.success('Customer deleted');
     } catch (error) {
       console.error('Failed to delete customer:', error);
-      alert(`Failed to delete customer: ${error.response?.data?.message || error.message}`);
+      toast.error(`Failed to delete customer: ${error.response?.data?.message || error.message}`);
     }
   };
 
@@ -856,236 +868,139 @@ const Customers = () => {
         onClose={() => setShowAddModal(false)}
         title="Add New Customer"
       >
-        <div className="space-y-6">
-          {/* Header Image */}
-          <img 
-            src={addDetailsHeaderImage} 
-            alt="Add Customer Header"
-            className="w-full h-auto object-cover rounded-lg"
-          />
-          
-          {/* Customer Type Selection with Enhanced Styling */}
-          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-xl p-6 border border-blue-200 dark:border-blue-800">
-            <div className="flex items-center mb-4">
-              <Users className="w-5 h-5 text-blue-600 dark:text-blue-400 mr-2" />
-              <label className="text-lg font-semibold text-slate-800 dark:text-slate-200">
-                Select Customer Type
-              </label>
-            </div>
+        <div className="space-y-5">
+          {/* Customer Type */}
+          <div>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+              Customer Type
+            </label>
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setFormData({ ...formData, customer_type: 'business' })}
-                className={`p-4 rounded-lg border-2 transition-all duration-200 ${
+                className={`flex items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors ${
                   formData.customer_type === 'business'
-                    ? 'border-blue-500 bg-blue-100 dark:bg-blue-900/30 dark:border-blue-400'
-                    : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-blue-300 dark:hover:border-blue-700'
+                    ? 'border-primary-500 bg-primary-50 text-primary-700 dark:border-primary-400 dark:bg-primary-900/20 dark:text-primary-300'
+                    : 'border-slate-300 text-slate-600 hover:border-slate-400 dark:border-slate-600 dark:text-slate-300 dark:hover:border-slate-500'
                 }`}
               >
-                <Building className="w-6 h-6 mx-auto mb-2 text-blue-600 dark:text-blue-400" />
-                <span className="block text-sm font-medium text-slate-700 dark:text-slate-300">Business Customer</span>
-                <span className="block text-xs text-slate-500 dark:text-slate-400 mt-1">Full business details</span>
+                <Building className="w-4 h-4" />
+                Business
               </button>
               <button
                 type="button"
                 onClick={() => setFormData({ ...formData, customer_type: 'walk-through' })}
-                className={`p-4 rounded-lg border-2 transition-all duration-200 ${
+                className={`flex items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors ${
                   formData.customer_type === 'walk-through'
-                    ? 'border-green-500 bg-green-100 dark:bg-green-900/30 dark:border-green-400'
-                    : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-green-300 dark:hover:border-green-700'
+                    ? 'border-primary-500 bg-primary-50 text-primary-700 dark:border-primary-400 dark:bg-primary-900/20 dark:text-primary-300'
+                    : 'border-slate-300 text-slate-600 hover:border-slate-400 dark:border-slate-600 dark:text-slate-300 dark:hover:border-slate-500'
                 }`}
               >
-                <User className="w-6 h-6 mx-auto mb-2 text-green-600 dark:text-green-400" />
-                <span className="block text-sm font-medium text-slate-700 dark:text-slate-300">Walk-through Customer</span>
-                <span className="block text-xs text-slate-500 dark:text-slate-400 mt-1">Quick customer entry</span>
+                <User className="w-4 h-4" />
+                Walk-through
               </button>
             </div>
           </div>
 
-          {/* Business Name - Only for Business Customers */}
-          {formData.customer_type === 'business' && (
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.3 }}
-              className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm"
-            >
-              <div className="flex items-center mb-3">
-                <Building className="w-5 h-5 text-blue-600 dark:text-blue-400 mr-2" />
-                <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                  Business Name <span className="text-red-500">*</span>
-                </label>
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {formData.customer_type === 'business' && (
               <Input
+                label="Business Name *"
                 placeholder="e.g., ABC Printing Solutions"
                 value={formData.business_name}
                 onChange={(e) => setFormData({ ...formData, business_name: e.target.value })}
-                className="border-blue-200 dark:border-blue-800 focus:border-blue-500 dark:focus:border-blue-400"
                 required
               />
-            </motion.div>
-          )}
-
-          {/* Customer Name - Common for both types */}
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.3, delay: 0.1 }}
-            className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm"
-          >
-            <div className="flex items-center mb-3">
-              <User className="w-5 h-5 text-green-600 dark:text-green-400 mr-2" />
-              <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                Customer Name <span className="text-red-500">*</span>
-              </label>
-            </div>
+            )}
             <Input
+              label="Customer Name *"
               placeholder="e.g., John Smith"
               value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              className="border-green-200 dark:border-green-800 focus:border-green-500 dark:focus:border-green-400"
+              onChange={(e) => setFormData({ ...formData, name: sanitizeNameInput(e.target.value) })}
               required
             />
-          </motion.div>
-
-          {/* Customer Mobile - Common for both types */}
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.3, delay: 0.2 }}
-            className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm"
-          >
-            <div className="flex items-center mb-3">
-              <Smartphone className="w-5 h-5 text-purple-600 dark:text-purple-400 mr-2" />
-              <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                Customer Mobile <span className="text-red-500">*</span>
-              </label>
-            </div>
             <Input
+              label="Customer Mobile *"
               placeholder="e.g., +92-300-1234567"
               value={formData.mobile}
-              onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
-              className="border-purple-200 dark:border-purple-800 focus:border-purple-500 dark:focus:border-purple-400"
+              onChange={(e) => setFormData({ ...formData, mobile: sanitizePhoneInput(e.target.value) })}
               required
             />
-          </motion.div>
-
-          {/* CNIC - Only for Business Customers */}
-          {formData.customer_type === 'business' && (
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.3, delay: 0.3 }}
-              className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm"
-            >
-              <div className="flex items-center mb-3">
-                <CreditCard className="w-5 h-5 text-orange-600 dark:text-orange-400 mr-2" />
-                <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                  CNIC <span className="text-red-500">*</span>
-                </label>
-              </div>
+            {formData.customer_type === 'business' && (
               <Input
+                label="CNIC *"
                 placeholder="e.g., 12345-1234567-1"
                 value={formData.cnic}
-                onChange={(e) => setFormData({ ...formData, cnic: e.target.value })}
-                className="border-orange-200 dark:border-orange-800 focus:border-orange-500 dark:focus:border-orange-400"
+                onChange={(e) => setFormData({ ...formData, cnic: sanitizeIdNumberInput(e.target.value) })}
                 required
               />
-            </motion.div>
-          )}
-
-          {/* Address - Only for Business Customers */}
-          {formData.customer_type === 'business' && (
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.3, delay: 0.4 }}
-              className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm"
-            >
-              <div className="flex items-center mb-3">
-                <MapPin className="w-5 h-5 text-red-600 dark:text-red-400 mr-2" />
-                <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                  Address <span className="text-red-500">*</span>
-                </label>
+            )}
+            {formData.customer_type === 'business' && (
+              <div className="sm:col-span-2">
+                <Input
+                  label="Address *"
+                  placeholder="e.g., 123 Business Street, City, Country"
+                  value={formData.address}
+                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                  required
+                />
               </div>
-              <Input
-                placeholder="e.g., 123 Business Street, City, Country"
-                value={formData.address}
-                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                className="border-red-200 dark:border-red-800 focus:border-red-500 dark:focus:border-red-400"
-                required
-              />
-            </motion.div>
-          )}
-          
-          {/* Status Selection */}
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.3, delay: 0.5 }}
-            className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm"
-          >
-            <div className="flex items-center mb-3">
-              <CheckCircle className="w-5 h-5 text-indigo-600 dark:text-indigo-400 mr-2" />
-              <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                Status
-              </label>
-            </div>
+            )}
+          </div>
+
+          {/* Status */}
+          <div>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+              Status
+            </label>
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setFormData({ ...formData, status: 'active' })}
-                className={`p-3 rounded-lg border-2 transition-all duration-200 ${
+                className={`rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors ${
                   formData.status === 'active'
-                    ? 'border-green-500 bg-green-100 dark:bg-green-900/30 dark:border-green-400'
-                    : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-green-300 dark:hover:border-green-700'
+                    ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:border-emerald-400 dark:bg-emerald-900/20 dark:text-emerald-300'
+                    : 'border-slate-300 text-slate-600 hover:border-slate-400 dark:border-slate-600 dark:text-slate-300 dark:hover:border-slate-500'
                 }`}
               >
-                <span className="block text-sm font-medium text-slate-700 dark:text-slate-300">Active</span>
+                Active
               </button>
               <button
                 type="button"
                 onClick={() => setFormData({ ...formData, status: 'inactive' })}
-                className={`p-3 rounded-lg border-2 transition-all duration-200 ${
+                className={`rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors ${
                   formData.status === 'inactive'
-                    ? 'border-yellow-500 bg-yellow-100 dark:bg-yellow-900/30 dark:border-yellow-400'
-                    : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-yellow-300 dark:hover:border-yellow-700'
+                    ? 'border-amber-500 bg-amber-50 text-amber-700 dark:border-amber-400 dark:bg-amber-900/20 dark:text-amber-300'
+                    : 'border-slate-300 text-slate-600 hover:border-slate-400 dark:border-slate-600 dark:text-slate-300 dark:hover:border-slate-500'
                 }`}
               >
-                <span className="block text-sm font-medium text-slate-700 dark:text-slate-300">Inactive</span>
+                Inactive
               </button>
             </div>
-          </motion.div>
-          
+          </div>
+
           {/* Action Buttons */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: 0.6 }}
-            className="flex gap-4 pt-6"
-          >
+          <div className="flex gap-3 pt-2 border-t border-slate-200 dark:border-slate-700 mt-2 pt-4">
             <Button
               variant="secondary"
               onClick={() => setShowAddModal(false)}
-              className="flex-1 py-3 text-base font-medium"
+              className="flex-1"
             >
-              <X className="w-4 h-4 mr-2" />
               Cancel
             </Button>
             <Button
               variant="primary"
               onClick={handleAddCustomer}
-              className="flex-1 py-3 text-base font-medium bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700"
+              className="flex-1"
               disabled={
-                formData.customer_type === 'business' 
+                formData.customer_type === 'business'
                   ? !formData.business_name || !formData.name || !formData.mobile || !formData.cnic || !formData.address
                   : !formData.name || !formData.mobile
               }
             >
-              <CheckCircle className="w-4 h-4 mr-2" />
               Add Customer
             </Button>
-          </motion.div>
+          </div>
         </div>
       </Modal>
 
@@ -1095,214 +1010,126 @@ const Customers = () => {
         onClose={() => setShowEditModal(false)}
         title="Edit Customer"
       >
-        <div className="space-y-6">
-          {/* Customer Type Display (Read-only in Edit Mode) */}
-          <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-xl p-6 border border-blue-200 dark:border-blue-800">
-            <div className="flex items-center mb-4">
-              <Users className="w-5 h-5 text-blue-600 dark:text-blue-400 mr-2" />
-              <label className="text-lg font-semibold text-slate-800 dark:text-slate-200">
-                Customer Type
-              </label>
-            </div>
-            <div className="flex items-center">
+        <div className="space-y-5">
+          {/* Customer Type (fixed in Edit mode) */}
+          <div>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+              Customer Type
+            </label>
+            <div className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 dark:border-slate-600 dark:text-slate-300">
               {formData.customer_type === 'business' ? (
-                <div className="flex items-center p-3 bg-blue-100 dark:bg-blue-900/30 rounded-lg border border-blue-300 dark:border-blue-600">
-                  <Building className="w-5 h-5 text-blue-600 dark:text-blue-400 mr-2" />
-                  <span className="text-sm font-medium text-blue-800 dark:text-blue-200">Business Customer</span>
-                </div>
+                <>
+                  <Building className="w-4 h-4 text-primary-600 dark:text-primary-400" />
+                  Business Customer
+                </>
               ) : (
-                <div className="flex items-center p-3 bg-green-100 dark:bg-green-900/30 rounded-lg border border-green-300 dark:border-green-600">
-                  <User className="w-5 h-5 text-green-600 dark:text-green-400 mr-2" />
-                  <span className="text-sm font-medium text-green-800 dark:text-green-200">Walk-through Customer</span>
-                </div>
+                <>
+                  <User className="w-4 h-4 text-primary-600 dark:text-primary-400" />
+                  Walk-through Customer
+                </>
               )}
             </div>
           </div>
 
-          {/* Business Name - Only for Business Customers */}
-          {formData.customer_type === 'business' && (
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.3 }}
-              className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm"
-            >
-              <div className="flex items-center mb-3">
-                <Building className="w-5 h-5 text-blue-600 dark:text-blue-400 mr-2" />
-                <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                  Business Name <span className="text-red-500">*</span>
-                </label>
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {formData.customer_type === 'business' && (
               <Input
+                label="Business Name *"
                 placeholder="e.g., ABC Printing Solutions"
                 value={formData.business_name}
                 onChange={(e) => setFormData({ ...formData, business_name: e.target.value })}
-                className="border-blue-200 dark:border-blue-800 focus:border-blue-500 dark:focus:border-blue-400"
                 required
               />
-            </motion.div>
-          )}
-
-          {/* Customer Name - Common for both types */}
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.3, delay: 0.1 }}
-            className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm"
-          >
-            <div className="flex items-center mb-3">
-              <User className="w-5 h-5 text-green-600 dark:text-green-400 mr-2" />
-              <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                Customer Name <span className="text-red-500">*</span>
-              </label>
-            </div>
+            )}
             <Input
+              label="Customer Name *"
               placeholder="e.g., John Smith"
               value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              className="border-green-200 dark:border-green-800 focus:border-green-500 dark:focus:border-green-400"
+              onChange={(e) => setFormData({ ...formData, name: sanitizeNameInput(e.target.value) })}
               required
             />
-          </motion.div>
-
-          {/* Customer Mobile - Common for both types */}
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.3, delay: 0.2 }}
-            className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm"
-          >
-            <div className="flex items-center mb-3">
-              <Smartphone className="w-5 h-5 text-purple-600 dark:text-purple-400 mr-2" />
-              <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                Customer Mobile <span className="text-red-500">*</span>
-              </label>
-            </div>
             <Input
+              label="Customer Mobile *"
               placeholder="e.g., +92-300-1234567"
               value={formData.mobile}
-              onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
-              className="border-purple-200 dark:border-purple-800 focus:border-purple-500 dark:focus:border-purple-400"
+              onChange={(e) => setFormData({ ...formData, mobile: sanitizePhoneInput(e.target.value) })}
               required
             />
-          </motion.div>
-
-          {/* CNIC - Only for Business Customers */}
-          {formData.customer_type === 'business' && (
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.3, delay: 0.3 }}
-              className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm"
-            >
-              <div className="flex items-center mb-3">
-                <CreditCard className="w-5 h-5 text-orange-600 dark:text-orange-400 mr-2" />
-                <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                  CNIC <span className="text-red-500">*</span>
-                </label>
-              </div>
+            {formData.customer_type === 'business' && (
               <Input
+                label="CNIC *"
                 placeholder="e.g., 12345-1234567-1"
                 value={formData.cnic}
-                onChange={(e) => setFormData({ ...formData, cnic: e.target.value })}
-                className="border-orange-200 dark:border-orange-800 focus:border-orange-500 dark:focus:border-orange-400"
+                onChange={(e) => setFormData({ ...formData, cnic: sanitizeIdNumberInput(e.target.value) })}
                 required
               />
-            </motion.div>
-          )}
-
-          {/* Address - Only for Business Customers */}
-          {formData.customer_type === 'business' && (
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.3, delay: 0.4 }}
-              className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm"
-            >
-              <div className="flex items-center mb-3">
-                <MapPin className="w-5 h-5 text-red-600 dark:text-red-400 mr-2" />
-                <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                  Address <span className="text-red-500">*</span>
-                </label>
+            )}
+            {formData.customer_type === 'business' && (
+              <div className="sm:col-span-2">
+                <Input
+                  label="Address *"
+                  placeholder="e.g., 123 Business Street, City, Country"
+                  value={formData.address}
+                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                  required
+                />
               </div>
-              <Input
-                placeholder="e.g., 123 Business Street, City, Country"
-                value={formData.address}
-                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                className="border-red-200 dark:border-red-800 focus:border-red-500 dark:focus:border-red-400"
-                required
-              />
-            </motion.div>
-          )}
-          
-          {/* Status Selection */}
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.3, delay: 0.5 }}
-            className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm"
-          >
-            <div className="flex items-center mb-3">
-              <CheckCircle className="w-5 h-5 text-indigo-600 dark:text-indigo-400 mr-2" />
-              <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                Status
-              </label>
-            </div>
+            )}
+          </div>
+
+          {/* Status */}
+          <div>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+              Status
+            </label>
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setFormData({ ...formData, status: 'active' })}
-                className={`p-3 rounded-lg border-2 transition-all duration-200 ${
+                className={`rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors ${
                   formData.status === 'active'
-                    ? 'border-green-500 bg-green-100 dark:bg-green-900/30 dark:border-green-400'
-                    : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-green-300 dark:hover:border-green-700'
+                    ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:border-emerald-400 dark:bg-emerald-900/20 dark:text-emerald-300'
+                    : 'border-slate-300 text-slate-600 hover:border-slate-400 dark:border-slate-600 dark:text-slate-300 dark:hover:border-slate-500'
                 }`}
               >
-                <span className="block text-sm font-medium text-slate-700 dark:text-slate-300">Active</span>
+                Active
               </button>
               <button
                 type="button"
                 onClick={() => setFormData({ ...formData, status: 'inactive' })}
-                className={`p-3 rounded-lg border-2 transition-all duration-200 ${
+                className={`rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors ${
                   formData.status === 'inactive'
-                    ? 'border-yellow-500 bg-yellow-100 dark:bg-yellow-900/30 dark:border-yellow-400'
-                    : 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-yellow-300 dark:hover:border-yellow-700'
+                    ? 'border-amber-500 bg-amber-50 text-amber-700 dark:border-amber-400 dark:bg-amber-900/20 dark:text-amber-300'
+                    : 'border-slate-300 text-slate-600 hover:border-slate-400 dark:border-slate-600 dark:text-slate-300 dark:hover:border-slate-500'
                 }`}
               >
-                <span className="block text-sm font-medium text-slate-700 dark:text-slate-300">Inactive</span>
+                Inactive
               </button>
             </div>
-          </motion.div>
-          
+          </div>
+
           {/* Action Buttons */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: 0.6 }}
-            className="flex gap-4 pt-6"
-          >
+          <div className="flex gap-3 border-t border-slate-200 dark:border-slate-700 pt-4">
             <Button
               variant="secondary"
               onClick={() => setShowEditModal(false)}
-              className="flex-1 py-3 text-base font-medium"
+              className="flex-1"
             >
-              <X className="w-4 h-4 mr-2" />
               Cancel
             </Button>
             <Button
               variant="primary"
               onClick={handleUpdateCustomer}
-              className="flex-1 py-3 text-base font-medium bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700"
+              className="flex-1"
               disabled={
-                formData.customer_type === 'business' 
+                formData.customer_type === 'business'
                   ? !formData.business_name || !formData.name || !formData.mobile || !formData.cnic || !formData.address
                   : !formData.name || !formData.mobile
               }
             >
-              <CheckCircle className="w-4 h-4 mr-2" />
               Update Customer
             </Button>
-          </motion.div>
+          </div>
         </div>
       </Modal>
 

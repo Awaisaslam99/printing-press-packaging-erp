@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FileText, Printer } from 'lucide-react';
 import { reportAPI } from '../api/services';
 import ReportWebView from '../components/ReportWebView';
+import Select from '../components/ui/Select';
 
 const Reports = () => {
   const [selectedReport, setSelectedReport] = useState('customer-ledger');
@@ -109,17 +110,11 @@ const Reports = () => {
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Report Type
             </label>
-            <select
+            <Select
               value={selectedReport}
-              onChange={(e) => setSelectedReport(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              {reportTypes.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => setSelectedReport(v)}
+              options={reportTypes.map((r) => ({ value: r.id, label: r.name }))}
+            />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">

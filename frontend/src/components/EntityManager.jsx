@@ -4,6 +4,13 @@ import { Plus, Edit2, Trash2, Eye } from 'lucide-react';
 import Button from './ui/Button';
 import Input from './ui/Input';
 import Modal from './ui/Modal';
+import Select from './ui/Select';
+import { sanitizeNameInput, sanitizePhoneInput } from '../utils/inputSanitize';
+
+const RESTRICT_FILTERS = {
+  name: sanitizeNameInput,
+  phone: sanitizePhoneInput
+};
 
 const fieldDefault = (field) => (field.type === 'checkbox' ? false : '');
 
@@ -14,16 +21,12 @@ const renderField = (field, value, onChange, dynamicOptions) => {
   if (field.type === 'select' || field.type === 'asyncSelect') {
     const options = field.type === 'asyncSelect' ? (dynamicOptions?.[field.name] || []) : field.options;
     return (
-      <select
+      <Select
         value={value ?? ''}
-        onChange={(e) => onChange(e.target.value ? (field.numeric ? Number(e.target.value) : e.target.value) : '')}
-        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-      >
-        {field.placeholder && <option value="">{field.placeholder}</option>}
-        {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>{opt.label}</option>
-        ))}
-      </select>
+        onChange={(v) => onChange(v ? (field.numeric ? Number(v) : v) : '')}
+        options={options}
+        placeholder={field.placeholder || 'Select...'}
+      />
     );
   }
   if (field.type === 'textarea') {
@@ -49,12 +52,13 @@ const renderField = (field, value, onChange, dynamicOptions) => {
       </label>
     );
   }
+  const restrictFilter = field.restrict ? RESTRICT_FILTERS[field.restrict] : null;
   return (
     <Input
       type={field.type === 'number' || field.type === 'date' ? field.type : 'text'}
       step={field.type === 'number' ? (field.integer ? '1' : 'any') : undefined}
       value={value ?? ''}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={(e) => onChange(restrictFilter ? restrictFilter(e.target.value) : e.target.value)}
       placeholder={field.placeholder}
     />
   );
